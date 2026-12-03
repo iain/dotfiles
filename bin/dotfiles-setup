@@ -51,7 +51,7 @@ def setup_identity
     puts "Setting up git identity (#{git_local})..."
     name = ask("Git name", github_user_field("name"))
     email = ask("Git email", github_user_field("email"))
-    key = ask("SSH signing key path", "~/.ssh/id_ed25519.pub")
+    key = ask("SSH signing key path", "~/.ssh/id_rsa.pub")
     FileUtils.mkdir_p(git_local.dirname)
     git_local.write(<<~CONFIG)
       [user]
