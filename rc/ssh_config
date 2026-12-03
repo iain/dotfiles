@@ -14,8 +14,9 @@ Host *
   UseKeychain yes
   # Hybrid post-quantum key exchange only. macOS's /etc/ssh/crypto.conf would put
   # NIST P-256 first, and plain X25519 is out since NSA's December 2026 advisory
-  # on 256-bit curves (https://words.filippo.io/nsa-advisory/).
-  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512
+  # on 256-bit curves (https://words.filippo.io/nsa-advisory/). Servers older
+  # than OpenSSH 9.9 only know sntrup761 by its @openssh.com name.
+  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
   # Offer only the keys named for a host, not everything in the agent: GitHub
   # publishes your keys, so any server could match them to your account. The
   # default is the hybrid ML-DSA key, which GitHub doesn't accept yet; hosts that
