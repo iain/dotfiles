@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Per-machine setup that mise bootstrap's declarative sections can't express:
-# interactive git identity, ssh config seeding, fish local config, this machine's
+# interactive git identity, fish local config, this machine's
 # signing key in allowed_signers, the read-only
 # commit-signing diagnostic, Claude plugins + rubocop MCP + herdr hooks, and
 # Sol's shortcuts and search engine. Driven by mise tasks (see mise.toml at the repo root); each
@@ -41,7 +41,7 @@ def ask(question, default = nil)
   answer.nil? || answer.empty? ? default : answer
 end
 
-# Seed ~/.config/git/config.local (per-machine identity), ~/.ssh/config, and
+# Seed ~/.config/git/config.local (per-machine identity) and
 # fish's local config. Skips anything already present; prompts only on a TTY.
 def setup_identity
   git_local = CONFIG_DEST / "git" / "config.local"
@@ -62,21 +62,6 @@ def setup_identity
     puts "  created #{git_local}"
   else
     warn "  WARNING: #{git_local} missing and no TTY; run `mise run setup-identity` interactively."
-  end
-
-  ssh_config = HOME / ".ssh" / "config"
-  if ssh_config.exist?
-    puts "  skip #{ssh_config} (already exists)"
-  else
-    FileUtils.mkdir_p(ssh_config.dirname, mode: 0o700)
-    ssh_config.write(<<~CONFIG)
-      Host *
-        AddKeysToAgent yes
-        UseKeychain yes
-        IdentityFile ~/.ssh/id_ed25519
-    CONFIG
-    FileUtils.chmod(0o600, ssh_config)
-    puts "  created #{ssh_config}"
   end
 
   fish_local = CONFIG_DEST / "fish" / "config.local.fish"

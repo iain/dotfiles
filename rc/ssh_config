@@ -1,0 +1,35 @@
+# ~/.ssh/config, shared by every machine. Hosts, and which key each one gets,
+# go in the untracked ~/.ssh/config.local (see ssh_config.local.example).
+# ssh takes the first value it finds for each option, so the include comes
+# first: anything set there wins over the defaults below.
+Include ~/.ssh/config.local
+
+# GitHub doesn't accept the post-quantum key yet. Here rather than in
+# config.local, which a new Mac doesn't have when the bootstrap clones over SSH.
+Host github.com
+  IdentityFile ~/.ssh/id_rsa
+
+Host *
+  AddKeysToAgent yes
+  UseKeychain yes
+  # Hybrid post-quantum key exchange only. macOS's /etc/ssh/crypto.conf would put
+  # NIST P-256 first, and plain X25519 is out since NSA's December 2026 advisory
+  # on 256-bit curves (https://words.filippo.io/nsa-advisory/).
+  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512
+  # Offer only the keys named for a host, not everything in the agent: GitHub
+  # publishes your keys, so any server could match them to your account. The
+  # default is the hybrid ML-DSA key, which GitHub doesn't accept yet; hosts that
+  # can't take it get an RSA key in config.local. Ed25519 keys are never offered.
+  IdentitiesOnly yes
+  IdentityFile ~/.ssh/id_mldsa44_ed25519
+  # OpenSSH 10.5 supports the hybrid key but leaves it out of the defaults,
+  # whatever ssh_config(5) says; servers need the same line in sshd_config.
+  PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519@openssh.com
+  # One connection per host, reused by every session and git command for 10 minutes.
+  # A new -L or -R needs `ssh -O exit <host>` first, or -o ControlPath=none.
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%C
+  ControlPersist 10m
+  # Notice a connection that died during sleep within 45s, instead of freezing
+  ServerAliveInterval 15
+  ServerAliveCountMax 3

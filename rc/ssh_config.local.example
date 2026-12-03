@@ -1,0 +1,10 @@
+# Copy to ~/.ssh/config.local (not tracked) for this machine's hosts and keys.
+# Every host is offered ~/.ssh/id_mldsa44_ed25519, and GitHub ~/.ssh/id_rsa
+# (see ssh_config); name the RSA key here for servers that can't take the
+# post-quantum key yet.
+
+Host example
+  HostName example.com
+  Port 2222
+  User me
+  IdentityFile ~/.ssh/id_rsa

@@ -41,6 +41,7 @@
 "~/.hushlogin"    = { source = "rc/hushlogin" }
 "~/.psqlrc"       = { source = "rc/psqlrc" }
 "~/.screenrc"     = { source = "rc/screenrc" }
+"~/.ssh/config"   = { source = "rc/ssh_config" }  # hosts stay in the untracked ~/.ssh/config.local
 "~/.tmux.conf"    = { source = "rc/tmux.conf" }
 "~/.vimrc"        = { source = "rc/vimrc" }
 # Docker only finds plugins here. ~/.docker/config.json could list Homebrew's
@@ -150,7 +151,7 @@ adopt = true
 #    ~/.local/bin before the bootstrap task runs, and the script finds the repo
 #    via its own realpath — no hardcoded path. Each subcommand is idempotent.
 [tasks.setup-identity]
-description = "Seed per-machine git identity, ssh config, and fish local config"
+description = "Seed per-machine git identity and fish local config"
 run = '"$HOME/.local/bin/dotfiles-setup" identity'
 
 [tasks.setup-claude]
@@ -427,6 +428,14 @@ mode = "0644"
 
 [bootstrap.files."/Library/LaunchDaemons/dev.dotfiles.pitchfork-pf.plist"]
 source = "system/Library/LaunchDaemons/dev.dotfiles.pitchfork-pf.plist"
+owner = "root"
+group = "wheel"
+mode = "0644"
+
+# Let Remote Login accept post-quantum keys. macOS starts sshd per connection,
+# so the next login reads it.
+[bootstrap.files."/etc/ssh/sshd_config.d/050-mldsa.conf"]
+source = "system/etc/ssh/sshd_config.d/050-mldsa.conf"
 owner = "root"
 group = "wheel"
 mode = "0644"
