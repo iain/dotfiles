@@ -46,6 +46,19 @@ iain@iain.nl ssh-ed25519 AAAAnew" ]
 iain@iain.nl ssh-ed25519 AAAAold" ]
 }
 
+@test "moves an existing Ed25519 signing key over to the RSA key" {
+	echo 'ssh-rsa AAAArsa iain@m3' >"$HOME/.ssh/id_rsa.pub"
+	git config --global --unset user.signingKey
+	git config --global include.path config.local
+	printf '[user]\n  signingKey = ~/.ssh/id_ed25519.pub\n' >"$HOME/.config/git/config.local"
+
+	run -0 "$REPO/bin/dotfiles-setup" identity </dev/null
+
+	[ "$(git config --get user.signingKey)" = "~/.ssh/id_rsa.pub" ]
+	[ "$(tail -2 "$REPO/config/git/allowed_signers")" = "# m3
+iain@iain.nl ssh-rsa AAAArsa" ]
+}
+
 @test "suggests the name and email of the GitHub account" {
 	cat >"$BATS_TEST_TMPDIR/stubs/gh" <<<'#!/bin/sh
 [ "$*" = "api user --jq .name" ] && echo "Iain Hecker"

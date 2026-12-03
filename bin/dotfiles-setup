@@ -47,6 +47,7 @@ def setup_identity
   git_local = CONFIG_DEST / "git" / "config.local"
   if git_local.exist?
     puts "  skip #{git_local} (already exists)"
+    move_signing_key_off_ed25519(git_local)
   elsif $stdin.tty?
     puts "Setting up git identity (#{git_local})..."
     name = ask("Git name", github_user_field("name"))
@@ -77,6 +78,19 @@ def setup_identity
   end
 
   allow_signing_key
+end
+
+# Ed25519 keys are out since NSA's December 2026 advisory on 256-bit curves, and
+# a config.local written before then still signs with one.
+def move_signing_key_off_ed25519(git_local)
+  signing_key = `git config --file #{git_local} --get user.signingkey`.strip
+  rsa_key = "~/.ssh/id_rsa.pub"
+  rsa_key_exists = (HOME / ".ssh" / "id_rsa.pub").file?
+
+  if signing_key.end_with?("id_ed25519.pub") && rsa_key_exists
+    system("git", "config", "--file", git_local.to_s, "user.signingKey", rsa_key)
+    puts "  moved the signing key in #{git_local} to #{rsa_key}"
+  end
 end
 
 # A field of the GitHub account gh is logged in to, or nil: gh may be missing
