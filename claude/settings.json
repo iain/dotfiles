@@ -77,10 +77,10 @@
     "security-guidance@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
-    "linear@claude-plugins-official": true,
+    "linear@claude-plugins-official": false,
     "impeccable@impeccable": true,
     "ruby-lsp@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
+    "github@claude-plugins-official": false,
     "nx@nx-claude-plugins": false,
     "mattpocock-skills@claude-plugins-official": false,
     "figma@claude-plugins-official": true
