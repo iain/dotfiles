@@ -343,6 +343,21 @@ key = "AppleSymbolicHotKeys"
 path = ["64", "enabled"]
 value = false
 
+# Free up ⌃⌥Space for the herdr palette: disable the input source switching
+# shortcuts, 60 (⌃Space, previous source) and 61 (⌃⌥Space, next source), which
+# macOS only applies once a machine has a second input source.
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["60", "enabled"]
+value = false
+
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["61", "enabled"]
+value = false
+
 # macshot takes over the screenshot shortcuts: ⌘⇧3 captures the screen, ⌘⇧4
 # an area, ⌘⇧5 records an area. macOS's own hotkeys win while they're enabled,
 # so switch off 28 (⌘⇧3), 30 (⌘⇧4) and 184 (⌘⇧5, the screenshot toolbar).
