@@ -115,11 +115,40 @@ stub_upgrade_tools() {
 	PATH=$BATS_TEST_TMPDIR/stubs:$(dirname "$(command -v ruby)"):/usr/bin:/bin
 }
 
-# Like the real herdr, adds its hook with an absolute path unless that exact
-# hook is already there, writing through the symlink.
-stub_herdr_integration() {
+# Prints one key of a JSON file, as JSON.
+json_key() {
+	ruby -rjson -e 'puts JSON.generate(JSON.parse(File.read(ARGV[0]))[ARGV[1]])' "$1" "$2"
+}
+
+@test "claude sets the tracked settings in each profile, keeping what Claude wrote there" {
+	stub_upgrade_tools
+	echo '{"model": "opus", "env": {"SHARED": "1"}}' >"$REPO/claude/settings.json"
+	mkdir -p "$HOME/.claude"
+	echo '{"model": "sonnet", "theme": "dark", "env": {"LOCAL": "1"}}' >"$HOME/.claude/settings.json"
+
+	run -0 "$REPO/bin/dotfiles-setup" claude
+
+	[ "$(json_key "$HOME/.claude/settings.json" model)" = '"opus"' ]
+	[ "$(json_key "$HOME/.claude/settings.json" theme)" = '"dark"' ]
+	[ "$(json_key "$HOME/.claude/settings.json" env)" = '{"LOCAL":"1","SHARED":"1"}' ]
+	[ "$(json_key "$HOME/.claude-private/settings.json" model)" = '"opus"' ]
+}
+
+@test "claude replaces a profile's link to the tracked settings with its own file" {
+	stub_upgrade_tools
+	echo '{"model": "opus", "autoMode": {"environment": ["work"]}}' >"$REPO/claude/settings.json"
 	mkdir -p "$HOME/.claude"
 	ln -s "$REPO/claude/settings.json" "$HOME/.claude/settings.json"
+
+	run -0 "$REPO/bin/dotfiles-setup" claude
+
+	[ ! -L "$HOME/.claude/settings.json" ]
+	[ "$(json_key "$HOME/.claude/settings.json" autoMode)" = '{"environment":["work"]}' ]
+}
+
+# Like the real herdr, adds its hook to the default profile with an absolute
+# path unless that exact hook is already there.
+stub_herdr_integration() {
 	cat >"$BATS_TEST_TMPDIR/stubs/herdr" <<'STUB'
 #!/bin/sh
 settings=$HOME/.claude/settings.json
@@ -132,25 +161,25 @@ STUB
 	chmod +x "$BATS_TEST_TMPDIR/stubs/herdr"
 }
 
-@test "claude keeps herdr's hook in settings.json free of the home path" {
+@test "claude leaves the tracked settings alone while herdr installs its hook" {
+	stub_upgrade_tools
+	stub_herdr_integration
+	echo '{"hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$REPO/claude/settings.json"
+
+	run -0 "$REPO/bin/dotfiles-setup" claude
+
+	[ "$(cat "$REPO/claude/settings.json")" = '{"hooks": ["bash ~/.claude/hooks/other.sh"]}' ]
+	grep -qF "\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"" "$HOME/.claude/settings.json"
+}
+
+@test "claude gives herdr's tracked hook the form herdr recognises, so it isn't added twice" {
 	stub_upgrade_tools
 	stub_herdr_integration
 	echo '{"hooks": ["bash ~/.claude/hooks/herdr-agent-state.sh session"]}' >"$REPO/claude/settings.json"
 
 	run -0 "$REPO/bin/dotfiles-setup" claude
 
-	[ "$(cat "$REPO/claude/settings.json")" = '{"hooks": ["bash ~/.claude/hooks/herdr-agent-state.sh session"]}' ]
-}
-
-@test "claude makes a freshly installed herdr hook free of the home path" {
-	stub_upgrade_tools
-	stub_herdr_integration
-	echo '{"hooks": []}' >"$REPO/claude/settings.json"
-
-	run -0 "$REPO/bin/dotfiles-setup" claude
-
-	grep -qF '"bash ~/.claude/hooks/herdr-agent-state.sh session"' "$REPO/claude/settings.json"
-	! grep -qF "$HOME" "$REPO/claude/settings.json"
+	[ "$(json_key "$HOME/.claude/settings.json" hooks)" = "[\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]" ]
 }
 
 # Like Anthropic's installer, puts claude in ~/.local/bin, which needn't be on PATH.
@@ -212,10 +241,27 @@ STUB
 	mkdir -p "$HOME/.claude/hooks"
 	touch "$HOME/.claude/hooks/here.sh"
 	echo '{"enabledPlugins": {"one@market": true}, "statusLine": {"command": "bash ~/.claude/hooks/here.sh"}}' >"$REPO/claude/settings.json"
+	mkdir -p "$HOME/.claude-private"
+	cp "$REPO/claude/settings.json" "$HOME/.claude/"
+	cp "$REPO/claude/settings.json" "$HOME/.claude-private/"
 
 	run -0 "$REPO/bin/dotfiles-setup" check-claude
 
 	[[ "$output" == *"claude OK"* ]]
+}
+
+@test "check-claude fails and names a tracked setting a profile changed" {
+	stub_upgrade_tools
+	printf '#!/bin/sh\necho "  ❯ one@market"\n' >"$BATS_TEST_TMPDIR/stubs/claude"
+	echo '{"model": "opus", "hooks": ["bash ~/.claude/hooks/herdr-agent-state.sh session"]}' >"$REPO/claude/settings.json"
+	mkdir -p "$HOME/.claude" "$HOME/.claude-private"
+	echo "{\"model\": \"opus\", \"theme\": \"dark\", \"hooks\": [\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]}" >"$HOME/.claude/settings.json"
+	echo "{\"model\": \"sonnet\", \"hooks\": [\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]}" >"$HOME/.claude-private/settings.json"
+
+	run -1 "$REPO/bin/dotfiles-setup" check-claude
+
+	[[ "$output" == *"$HOME/.claude-private/settings.json differs from claude/settings.json in: model"* ]]
+	[[ "$output" != *"$HOME/.claude/settings.json differs"* ]]
 }
 
 @test "check-claude fails when Claude Code isn't installed" {

@@ -25,11 +25,13 @@
 # individually, so machine-local siblings mise doesn't manage
 # (config/git/config.local, config/fish/config.local.fish) are left untouched
 # inside otherwise-managed directories. The example file is documentation for
-# config.local, not config, so it stays in the repo.
+# config.local, not config, so it stays in the repo. Claude's settings.json is
+# each machine's own file, which `dotfiles-setup claude` merges the tracked
+# one into: Claude writes to it, and each machine adds its own settings.
 [dotfiles]
 "~/.config"    = { source = "config", mode = "symlink-each", exclude = ["config.local.example"] }  # config/  → ~/.config/
-"~/.claude"    = { source = "claude", mode = "symlink-each" }  # claude/  → ~/.claude/
-"~/.claude-private" = { source = "claude", mode = "symlink-each" }  # the claude-private profile
+"~/.claude"    = { source = "claude", mode = "symlink-each", exclude = ["settings.json"] }  # claude/  → ~/.claude/
+"~/.claude-private" = { source = "claude", mode = "symlink-each", exclude = ["settings.json"] }  # the claude-private profile
 "~/.local/bin" = { source = "bin",    mode = "symlink-each" }  # bin/     → ~/.local/bin/
 # Spectral themes are generated in the spectral repo, cloned above. Ghostty's
 # directory also holds the install script these links replace.

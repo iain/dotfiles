@@ -141,23 +141,64 @@ def setup_claude
 
   settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
   CLAUDE_PROFILES.each do |dir, config_dir|
+    apply_claude_settings(dir, with_herdr_hook_path(settings))
     puts "Installing Claude plugins and MCP servers in #{dir}..."
     env = { "CLAUDE_CONFIG_DIR" => config_dir }
     install_claude_plugins(env, settings)
     register_rubocop_mcp(env)
   end
 
-  # Registers herdr's hooks in the tracked settings.json (through the symlink)
-  # and writes the untracked hook script they call, so a machine that gets the
-  # committed hooks also gets the script. Always run, so a herdr upgrade that
-  # ships a new hook version reaches it; settings.json is only rewritten when
-  # its hooks differ. Run once, for the default profile: the other profiles
-  # share its settings.json, and the hooks call the script in ~/.claude.
+  # Writes the untracked hook script that herdr's tracked hooks call, and
+  # registers those hooks in the default profile's settings.json if they're
+  # missing there. Always run, so a herdr upgrade that ships a new hook version
+  # reaches it; `check-claude` then reports the hooks as differing from the
+  # tracked ones, to be copied into claude/settings.json. Run once, for the
+  # default profile: every profile's hooks call the script in ~/.claude.
   if system("command -v herdr > /dev/null 2>&1")
     install_herdr_integration
     install_herdr_skill
   else
     puts "  skip herdr integration (herdr not installed)"
+  end
+end
+
+# A profile's settings.json belongs to the machine: Claude writes its own
+# changes there (/config, /model, /auto-mode-setup) and each machine adds its
+# own settings. The tracked settings are merged in, winning where both set a
+# key, so they're the same everywhere without the tracked file drifting. It
+# used to be a link to the tracked file, which a rename replaces, and writing
+# a new file and renaming it never leaves Claude a half-written one to load.
+def apply_claude_settings(dir, tracked)
+  file = dir / "settings.json"
+  current = read_claude_settings(file)
+  desired = merge_settings(current, tracked)
+  if desired == current && !file.symlink?
+    puts "  skip #{file} (tracked settings already set)"
+  else
+    FileUtils.mkdir_p(dir)
+    new_file = dir / "settings.json.new"
+    new_file.write("#{JSON.pretty_generate(desired)}\n")
+    new_file.rename(file)
+    puts "  set the tracked settings in #{file}"
+  end
+end
+
+def read_claude_settings(file)
+  if file.exist?
+    JSON.parse(file.read)
+  else
+    {}
+  end
+end
+
+# Objects merge key by key; anything else, lists included, is the tracked value.
+def merge_settings(current, tracked)
+  current.merge(tracked) do |_key, current_value, tracked_value|
+    if current_value.is_a?(Hash) && tracked_value.is_a?(Hash)
+      merge_settings(current_value, tracked_value)
+    else
+      tracked_value
+    end
   end
 end
 
@@ -204,18 +245,18 @@ def register_rubocop_mcp(env)
   end
 end
 
-# herdr writes its hook with an absolute path and only recognises that exact form,
-# so the tracked settings.json gets the absolute path while herdr runs and goes
-# back to ~ afterwards, to work for any user.
 def install_herdr_integration
-  settings = CLAUDE_SRC / "settings.json"
-  portable_hook = "bash ~/.claude/hooks/herdr-agent-state.sh"
-  absolute_hook = "bash '#{CLAUDE_DEST}/hooks/herdr-agent-state.sh'"
-
-  settings.write(settings.read.gsub(portable_hook, absolute_hook))
   system({ "CLAUDE_CONFIG_DIR" => nil }, "herdr", "integration", "install", "claude") ||
     warn("  WARNING: could not install the herdr Claude integration")
-  settings.write(settings.read.gsub(absolute_hook, portable_hook))
+end
+
+# herdr writes its hook with an absolute path and only recognises that exact
+# form, so it would add the tracked hook, which uses ~ to work for any user, a
+# second time. Each profile gets the hook in herdr's form instead.
+def with_herdr_hook_path(settings)
+  portable_hook = "bash ~/.claude/hooks/herdr-agent-state.sh"
+  absolute_hook = "bash '#{CLAUDE_DEST}/hooks/herdr-agent-state.sh'"
+  JSON.parse(JSON.generate(settings).gsub(portable_hook, absolute_hook))
 end
 
 # herdr prints a Claude skill for its own CLI. It's written untracked, straight
@@ -402,6 +443,7 @@ end
 def check_claude
   settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
   problems = missing_claude_scripts(settings)
+  problems.concat(changed_claude_settings(settings))
   if system("command -v claude > /dev/null 2>&1")
     problems.concat(missing_claude_plugins(settings))
   else
@@ -424,6 +466,21 @@ def missing_claude_scripts(settings)
   paths = commands.flat_map { |command| command.scan(%r{~/[^\s'"]+}) }
   missing = paths.uniq.reject { |path| File.exist?(File.expand_path(path)) }
   missing.map { |path| "#{path} is missing, but Claude's settings run it" }
+end
+
+# Tracked settings a profile no longer has, mostly changed with /config or
+# /model. Setup puts them back, so a change worth keeping goes into
+# claude/settings.json first.
+def changed_claude_settings(tracked)
+  CLAUDE_PROFILES.each_key.filter_map do |dir|
+    file = dir / "settings.json"
+    current = read_claude_settings(file)
+    desired = merge_settings(current, with_herdr_hook_path(tracked))
+    changed = desired.keys.select { |key| desired[key] != current[key] }
+    if changed.any?
+      "#{file} differs from claude/settings.json in: #{changed.join(", ")}"
+    end
+  end
 end
 
 def missing_claude_plugins(settings)
