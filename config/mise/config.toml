@@ -61,6 +61,10 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE = "/var/run/docker.sock"
 # would bind the wrong port, so it mustn't.
 PITCHFORK_SUPERVISOR_AUTO_START = "false"
 
+# Opt out of usage analytics. DO_NOT_TRACK is the cross-tool convention.
+DO_NOT_TRACK = "1"
+HOMEBREW_NO_ANALYTICS = "1"
+
 [tools]
 pnpm = "latest"
 ruby = "latest"

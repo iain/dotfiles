@@ -329,6 +329,26 @@ PlainTextEncodingForWrite = 4
 askForPassword = 1
 askForPasswordDelay = 0
 
+# ── Privacy: no personalised ads from Apple, no advertising identifier for apps.
+[bootstrap.macos.defaults."com.apple.AdLib"]
+allowApplePersonalizedAdvertising = false
+allowIdentifierForAdvertising = false
+
+# 2 is opted out of "Improve Siri & Dictation" and "Help Apple improve search".
+[bootstrap.macos.defaults."com.apple.assistant.support"]
+"Siri Data Sharing Opt-In Status" = 2
+"Search Queries Data Sharing Status" = 2
+
+# No "report to Apple?" dialog after a crash; reports stay in Console.
+[bootstrap.macos.defaults."com.apple.CrashReporter"]
+DialogType = "none"
+
+# Signed apps still accept incoming connections without a prompt (dev servers,
+# pitchfork's proxy, Remote Login); stealth mode leaves closed ports silent.
+[bootstrap.macos.firewall]
+state = "enabled"
+stealth_mode = true
+
 # Tap to click for the current host's preferences, not just the global ones.
 [[bootstrap.macos.defaults_entries]]
 domain = "NSGlobalDomain"
