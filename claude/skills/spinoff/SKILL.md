@@ -1,7 +1,7 @@
 ---
 name: spinoff
 description: Spin a bug or task from this session off into a new git worktree with its own Claude session in herdr, which investigates it and builds a PR
-disable-model-invocation: true
+disable-model-invocation: false
 argument-hint: "[what to spin off]"
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/spinoff *) Bash(git branch --show-current)
 ---
