@@ -15,6 +15,12 @@
 # Dotfile sources are relative to this file, so the repo can live anywhere.
 # ─────────────────────────────────────────────────────────────────────────────
 
+# The team's privacy and security settings (firewall, ad tracking, analytics,
+# screen lock), shared with coworkers. Where this file sets the same key, it wins.
+# Pinned to a commit: an include may add hooks and root-owned files, so review a
+# team change before bumping the SHA.
+include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b490f3f5bcd9bbc37b0ba467800af756a122b558"]
+
 # Repositories other config links into, cloned before the dotfiles phase. With
 # no `ref`, an existing checkout is left at whatever commit it's on. The URL
 # must match the checkout's origin, or mise reports a conflict.
@@ -266,7 +272,6 @@ NSNavPanelExpandedStateForSaveMode = true
 NSNavPanelExpandedStateForSaveMode2 = true
 PMPrintingExpandedStateForPrint = true
 PMPrintingExpandedStateForPrint2 = true
-NSDocumentSaveNewDocumentsToCloud = false
 NSDisableAutomaticTermination = true
 # Keyboard & input. Floats, as macOS 27 stores these as reals even after `-int`
 KeyRepeat = 2.0
@@ -324,30 +329,6 @@ SortDirection = 0
 RichText = 0
 PlainTextEncoding = 4
 PlainTextEncodingForWrite = 4
-
-[bootstrap.settings.macos.defaults."com.apple.screensaver"]
-askForPassword = 1
-askForPasswordDelay = 0
-
-# ── Privacy: no personalised ads from Apple, no advertising identifier for apps.
-[bootstrap.settings.macos.defaults."com.apple.AdLib"]
-allowApplePersonalizedAdvertising = false
-allowIdentifierForAdvertising = false
-
-# 2 is opted out of "Improve Siri & Dictation" and "Help Apple improve search".
-[bootstrap.settings.macos.defaults."com.apple.assistant.support"]
-"Siri Data Sharing Opt-In Status" = 2
-"Search Queries Data Sharing Status" = 2
-
-# No "report to Apple?" dialog after a crash; reports stay in Console.
-[bootstrap.settings.macos.defaults."com.apple.CrashReporter"]
-DialogType = "none"
-
-# Signed apps still accept incoming connections without a prompt (dev servers,
-# pitchfork's proxy, Remote Login); stealth mode leaves closed ports silent.
-[bootstrap.macos.firewall]
-state = "enabled"
-stealth_mode = true
 
 # Tap to click for the current host's preferences, not just the global ones.
 [[bootstrap.settings.macos.defaults_entries]]
