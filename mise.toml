@@ -260,7 +260,7 @@ run = "nc -z -G 2 127.0.0.1 443"
 hint = "Run `sudo launchctl kickstart system/dev.dotfiles.pitchfork-pf`"
 
 # ── macOS defaults — declarative `defaults write` entries. ───────────────────
-[bootstrap.macos.defaults.NSGlobalDomain]
+[bootstrap.settings.macos.defaults.NSGlobalDomain]
 # General UI
 NSNavPanelExpandedStateForSaveMode = true
 NSNavPanelExpandedStateForSaveMode2 = true
@@ -283,10 +283,10 @@ AppleShowAllExtensions = true
 "com.apple.swipescrolldirection" = false
 
 # Tap to click, on both the built-in and Bluetooth trackpad domains.
-[bootstrap.macos.trackpad]
+[bootstrap.settings.macos.trackpad]
 tap_to_click = true
 
-[bootstrap.macos.defaults."com.apple.finder"]
+[bootstrap.settings.macos.defaults."com.apple.finder"]
 ShowStatusBar = true
 ShowPathbar = true
 _FXSortFoldersFirst = true
@@ -297,11 +297,11 @@ FXEnableExtensionChangeWarning = false
 CreateDesktop = false
 AppleShowAllFiles = true
 
-[bootstrap.macos.defaults."com.apple.desktopservices"]
+[bootstrap.settings.macos.defaults."com.apple.desktopservices"]
 DSDontWriteNetworkStores = true
 DSDontWriteUSBStores = true
 
-[bootstrap.macos.defaults."com.apple.dock"]
+[bootstrap.settings.macos.defaults."com.apple.dock"]
 mineffect = "scale"
 show-recents = false
 autohide = true
@@ -310,37 +310,37 @@ autohide-time-modifier = 0.4
 mru-spaces = false
 expose-group-apps = true
 
-[bootstrap.macos.defaults."com.apple.screencapture"]
+[bootstrap.settings.macos.defaults."com.apple.screencapture"]
 type = "png"
 disable-shadow = true
 # location is set in the post-defaults hook — it needs $HOME expansion + mkdir.
 
-[bootstrap.macos.defaults."com.apple.ActivityMonitor"]
+[bootstrap.settings.macos.defaults."com.apple.ActivityMonitor"]
 ShowCategory = 0
 SortColumn = "CPUUsage"
 SortDirection = 0
 
-[bootstrap.macos.defaults."com.apple.TextEdit"]
+[bootstrap.settings.macos.defaults."com.apple.TextEdit"]
 RichText = 0
 PlainTextEncoding = 4
 PlainTextEncodingForWrite = 4
 
-[bootstrap.macos.defaults."com.apple.screensaver"]
+[bootstrap.settings.macos.defaults."com.apple.screensaver"]
 askForPassword = 1
 askForPasswordDelay = 0
 
 # ── Privacy: no personalised ads from Apple, no advertising identifier for apps.
-[bootstrap.macos.defaults."com.apple.AdLib"]
+[bootstrap.settings.macos.defaults."com.apple.AdLib"]
 allowApplePersonalizedAdvertising = false
 allowIdentifierForAdvertising = false
 
 # 2 is opted out of "Improve Siri & Dictation" and "Help Apple improve search".
-[bootstrap.macos.defaults."com.apple.assistant.support"]
+[bootstrap.settings.macos.defaults."com.apple.assistant.support"]
 "Siri Data Sharing Opt-In Status" = 2
 "Search Queries Data Sharing Status" = 2
 
 # No "report to Apple?" dialog after a crash; reports stay in Console.
-[bootstrap.macos.defaults."com.apple.CrashReporter"]
+[bootstrap.settings.macos.defaults."com.apple.CrashReporter"]
 DialogType = "none"
 
 # Signed apps still accept incoming connections without a prompt (dev servers,
@@ -350,7 +350,7 @@ state = "enabled"
 stealth_mode = true
 
 # Tap to click for the current host's preferences, not just the global ones.
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "NSGlobalDomain"
 key = "com.apple.mouse.tapBehavior"
 host = "current"
@@ -359,7 +359,7 @@ value = 1
 # Free up ⌘Space for Sol: disable the Spotlight shortcut (hotkey 64).
 # Re-enable in System Settings > Keyboard > Shortcuts. `path` patches the
 # one key, so the other shortcuts in AppleSymbolicHotKeys are left alone.
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["64", "enabled"]
@@ -368,13 +368,13 @@ value = false
 # Free up ⌃⌥Space for the herdr palette: disable the input source switching
 # shortcuts, 60 (⌃Space, previous source) and 61 (⌃⌥Space, next source), which
 # macOS only applies once a machine has a second input source.
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["60", "enabled"]
 value = false
 
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["61", "enabled"]
@@ -383,19 +383,19 @@ value = false
 # macshot takes over the screenshot shortcuts: ⌘⇧3 captures the screen, ⌘⇧4
 # an area, ⌘⇧5 records an area. macOS's own hotkeys win while they're enabled,
 # so switch off 28 (⌘⇧3), 30 (⌘⇧4) and 184 (⌘⇧5, the screenshot toolbar).
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["28", "enabled"]
 value = false
 
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["30", "enabled"]
 value = false
 
-[[bootstrap.macos.defaults_entries]]
+[[bootstrap.settings.macos.defaults_entries]]
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["184", "enabled"]
@@ -407,7 +407,7 @@ value = false
 # saves straight away. OCR moves from ⌘⇧T, which reopens closed tabs in
 # browsers, to ⌘⇧6, which macOS only uses on Macs with a Touch Bar. History
 # moves from ⌘⇧H (Firefox's history, Finder's Home) to ⌘⇧1.
-[bootstrap.macos.defaults."com.sw33tlie.macshot.macshot"]
+[bootstrap.settings.macos.defaults."com.sw33tlie.macshot.macshot"]
 hotkeyFullScreenKeyCode = 20
 hotkeyFullScreenModifiers = 768
 hotkeyKeyCode = 21
