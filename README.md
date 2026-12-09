@@ -168,7 +168,7 @@ mise bootstrap status          # what's drifted from the declared state
 mise dotfiles apply -n         # preview dotfile symlink changes
 mise run setup-identity        # (re)seed git identity / fish-local
 mise run check-signing         # audit the commit-signing chain
-mise doctor project            # check drift, GitHub login, signing and pitchfork
+mise doctor project            # check drift, GitHub login, signing, pitchfork, FileVault, Gatekeeper and SIP
 mise run test                  # bats tests of the scripts in bin/ and install.sh
 mise run lint                  # the pre-commit linters (hk.pkl) on every file
 ```

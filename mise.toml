@@ -241,6 +241,22 @@ depends = "pitchfork-proxy"
 run = "nc -z -G 2 127.0.0.1 443"
 hint = "Run `sudo launchctl kickstart system/dev.dotfiles.pitchfork-pf`"
 
+# The same checks as zvasva/mac-setup's: the include only carries [bootstrap].
+[doctor.checks.filevault]
+description = "FileVault encrypts the disk"
+run = "fdesetup isactive"
+hint = "Turn on FileVault in System Settings › Privacy & Security, and keep the recovery key in your password manager"
+
+[doctor.checks.gatekeeper]
+description = "Gatekeeper checks downloaded apps"
+run = '[ "$(spctl --status)" = "assessments enabled" ]'
+hint = "Run `sudo spctl --global-enable`"
+
+[doctor.checks.sip]
+description = "System Integrity Protection is on"
+run = '[ "$(csrutil status)" = "System Integrity Protection status: enabled." ]'
+hint = "Restart into Recovery and run `csrutil enable` in its Terminal"
+
 # ── macOS defaults — declarative `defaults write` entries. ───────────────────
 [bootstrap.settings.macos.defaults.NSGlobalDomain]
 # General UI
