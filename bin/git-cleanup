@@ -17,10 +17,10 @@
 # A worktree on a detached HEAD is removable when that HEAD is the commit a
 # merged pull request ended on.
 #
-# A worktree open in herdr is removed through herdr, which also closes its
-# workspace. Worktrees with uncommitted changes, or with a herdr agent still
-# working or waiting for input in them, are skipped; the current branch and
-# the default branch are never deleted.
+# Worktrees are removed with wt, whose hooks close their tab or session in
+# Rex. Worktrees with uncommitted changes, or with an agent still working or
+# waiting for input in them (as Rex reports it), are skipped; the current
+# branch and the default branch are never deleted.
 
 set -euo pipefail
 
@@ -31,8 +31,8 @@ usage() {
 Usage: $PROG [-n|--dry-run] [-h|--help]
 
 Delete local branches whose pull request was merged, or that are merged into
-the default branch, removing any attached worktrees and herdr workspaces
-first. Worktrees with uncommitted changes or a busy herdr agent are skipped.
+the default branch, removing any attached worktrees and their Rex tabs
+first. Worktrees with uncommitted changes or a busy agent are skipped.
 
 Options:
   -n, --dry-run   Show what would happen. Still fetches from the remotes,
@@ -109,16 +109,22 @@ else
   echo "$PROG: warning: local $default_branch not found, skipping --merged check" >&2
 fi
 
-# herdr's view of the worktrees: "path<TAB>workspace" for those open in a
-# workspace, and "workspace<TAB>cwd" for agents that are working or waiting
-# for input. Both stay empty when herdr isn't running.
-herdr_workspaces=""
+# The working directories of Rex's terminals in which an agent is working or
+# waiting for input, one per line. Claude reports that state to its terminal
+# itself, and Rex keeps it per pane.
+busy_agent_dirs() {
+  local block
+  for block in $(rex block ls --all --quiet --short=false); do
+    if rex block call -b "$block" program_status | jq -e 'any(.records[]?; .state == "working" or .state == "blocked")' >/dev/null; then
+      rex block call -b "$block" process | jq -r '.foreground.cwd // empty'
+    fi
+  done
+}
+
+# Empty outside Rex, which can't see agents running elsewhere.
 busy_agents=""
-if command -v herdr >/dev/null 2>&1; then
-  herdr_workspaces=$(herdr worktree list --cwd "$repo_root" 2>/dev/null |
-    jq -r '.result.worktrees[] | select(.open_workspace_id) | "\(.path)\t\(.open_workspace_id)"' 2>/dev/null || true)
-  busy_agents=$(herdr agent list 2>/dev/null |
-    jq -r '.result.agents[] | select(.agent_status == "working" or .agent_status == "blocked") | "\(.workspace_id)\t\(.cwd)"' 2>/dev/null || true)
+if [ -n "${REX_BLOCK:-}" ]; then
+  busy_agents=$(busy_agent_dirs 2>/dev/null || true)
 fi
 
 # Map branch -> worktree path.
@@ -141,15 +147,11 @@ worktree_for() {
   printf '%s\n' "$worktrees" | awk -F '\t' -v b="$1" '$1 == b { print $2; exit }'
 }
 
-workspace_for() {
-  printf '%s\n' "$herdr_workspaces" | awk -F '\t' -v p="$1" '$1 == p { print $2; exit }'
-}
-
-# True when an agent that is working or waiting for input runs in the given
-# workspace, or anywhere inside the given worktree.
+# True when an agent that is working or waiting for input runs anywhere
+# inside the given worktree.
 agent_busy_in() {
-  printf '%s\n' "$busy_agents" | awk -F '\t' -v w="$1" -v p="$2" '
-    ($1 != "" && $1 == w) || $2 == p || index($2, p "/") == 1 { found = 1 }
+  printf '%s\n' "$busy_agents" | awk -v p="$1" '
+    $0 == p || index($0, p "/") == 1 { found = 1 }
     END { exit !found }
   '
 }
@@ -233,7 +235,7 @@ review_finished() {
 
 # Removes the branch's worktree, if it has one. Fails when it has to stay.
 remove_worktree() {
-  local branch=$1 wt=$2 workspace status_out
+  local branch=$1 wt=$2 status_out
 
   if [ "$wt" = "$repo_root" ]; then
     echo "$branch: checked out in the main checkout, skipping"
@@ -249,24 +251,17 @@ remove_worktree() {
     return 1
   fi
 
-  workspace=$(workspace_for "$wt")
-  if agent_busy_in "$workspace" "$wt"; then
+  if agent_busy_in "$wt"; then
     echo "$branch: an agent is still working in $wt, skipping"
     return 1
   fi
 
-  if [ -n "$workspace" ]; then
-    echo "$branch: closing herdr workspace $workspace and removing worktree $wt"
-    if ! run herdr worktree remove --workspace "$workspace" >/dev/null; then
-      echo "$branch: failed to remove worktree, skipping" >&2
-      return 1
-    fi
-  else
-    echo "$branch: removing worktree $wt"
-    if ! run git worktree remove "$wt"; then
-      echo "$branch: failed to remove worktree, skipping" >&2
-      return 1
-    fi
+  # Through wt, whose hooks close the worktree's tab or session in Rex. The
+  # branch stays: the caller decides about it by its own rules.
+  echo "$branch: removing worktree $wt"
+  if ! run wt remove "$wt" --no-delete-branch --foreground --yes; then
+    echo "$branch: failed to remove worktree, skipping" >&2
+    return 1
   fi
 }
 

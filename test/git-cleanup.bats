@@ -80,3 +80,32 @@ setup() {
 	run git rev-parse --verify --quiet refs/heads/renovate/tools
 	[ "$status" -ne 0 ]
 }
+
+@test "closes a merged review's tab in Rex along with its worktree" {
+	pull_request_state 7 MERGED
+	stub_rex
+	rex_sessions app
+	rex_windows app pr-7
+
+	run git-cleanup
+
+	[ "$status" -eq 0 ]
+	[ ! -d "$HOME/Code/worktrees/app/pr-7" ]
+	eventually_logged "window close -s session:app window:pr-7"
+}
+
+# Claude reports its state to the terminal, which Rex keeps per pane.
+@test "keeps a merged review's worktree while an agent works in it" {
+	pull_request_state 7 MERGED
+	stub_rex
+	echo "block:agent" | rex_replies "block ls"
+	# One reply serves both block calls: process, then program_status.
+	rex_replies "block call" <<JSON
+{"foreground": {"cwd": "$HOME/Code/worktrees/app/pr-7/src"}, "records": [{"state": "working", "app": "claude-code"}]}
+JSON
+
+	run git-cleanup
+
+	[ -d "$HOME/Code/worktrees/app/pr-7" ]
+	[[ "$output" == *"pr-7: an agent is still working in $HOME/Code/worktrees/app/pr-7, skipping"* ]]
+}
