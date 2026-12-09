@@ -3,34 +3,64 @@ load test_helper
 setup() {
 	setup_repos
 	stub_rex
-	rex_sessions Onboarding
 	WORKTREE=$HOME/Code/worktrees/app/vraagbaak
+	git -C "$REPO" worktree add --quiet -b iain/vraagbaak "$WORKTREE"
 }
 
-@test "open creates a session named after the worktree, starting in it" {
-	echo '{"session_id": "session:new"}' | rex_replies new
+@test "open adds a tab named after the worktree to its repo's session" {
+	rex_sessions Onboarding app
+	rex_windows
+	echo '{"window_id": "window:new", "block_ids": ["block:new"]}' | rex_replies "window new"
 
 	run rex-worktree open "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
-	[ "$(last_line)" = "session:new" ]
+	grep -qxF "window new -s session:app vraagbaak --cwd $WORKTREE --focus=false --json" "$REX_LOG"
+	[ "$(last_line)" = "block:new" ]
 }
 
-@test "open finds the session the worktree already has" {
-	rex_sessions Onboarding vraagbaak
+@test "open first creates the repo's session, in the main checkout" {
+	rex_sessions Onboarding
+	rex_windows
+	echo '{"session_id": "session:app-new"}' | rex_replies new
+	echo '{"window_id": "window:new", "block_ids": ["block:new"]}' | rex_replies "window new"
 
 	run rex-worktree open "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	! grep -q "^new " "$REX_LOG"
-	[ "$(last_line)" = "session:vraagbaak" ]
+	grep -qxF "new app --cwd $REPO --json" "$REX_LOG"
+	grep -qxF "window new -s session:app-new vraagbaak --cwd $WORKTREE --focus=false --json" "$REX_LOG"
+}
+
+@test "open finds the tab the worktree already has" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+
+	run rex-worktree open "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	not_logged "^window new"
+	grep -qxF "window ls -s session:app --json" "$REX_LOG"
+	[ "$(last_line)" = "block:vraagbaak" ]
+}
+
+@test "open uses the session of a long-running worktree" {
+	rex_sessions Onboarding app vraagbaak
+	rex_windows shell
+
+	run rex-worktree open "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	not_logged "^window new"
+	grep -qxF "window ls -s session:vraagbaak --json" "$REX_LOG"
+	[ "$(last_line)" = "block:shell" ]
 }
 
 # The app showing the caller's pane, not the command line clients, nor an app
 # on another device looking at something else.
-@test "open shows the session in the Rex app the caller works in" {
-	rex_sessions Onboarding vraagbaak
+@test "open shows the worktree's tab in the Rex app the caller works in" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
 	rex_replies "client ls" <<'JSON'
 {"clients": [
   {"client_id": "client:cli", "info": {"kind": "cli"}},
@@ -41,31 +71,123 @@ JSON
 	rex-worktree open "$WORKTREE"
 
 	grep -qxF "client ls -s block:caller --json" "$REX_LOG"
-	grep -qxF -- "-C client:mac do session.select session_id=session:vraagbaak" "$REX_LOG"
-	! grep -q "client:cli do" "$REX_LOG"
+	grep -qxF -- "-C client:mac do session.select session_id=session:app window_id=window:vraagbaak" "$REX_LOG"
+	not_logged "client:cli do"
 }
 
 @test "open --no-focus leaves the app where it is" {
-	rex_sessions Onboarding vraagbaak
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
 
 	run rex-worktree open --no-focus "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	[ "$(last_line)" = "session:vraagbaak" ]
-	! grep -q "session.select" "$REX_LOG"
+	[ "$(last_line)" = "block:vraagbaak" ]
+	not_logged "session.select"
 }
 
-@test "close ends the worktree's session" {
-	rex_sessions Onboarding vraagbaak
+@test "open of the main checkout creates the repo's session, without a tab for it" {
+	rex_sessions Onboarding
+	rex_windows shell
+	echo '{"session_id": "session:app-new"}' | rex_replies new
 
-	run rex-worktree close "$WORKTREE"
+	run rex-worktree open "$REPO"
+
+	[ "$status" -eq 0 ]
+	grep -qxF "new app --cwd $REPO --json" "$REX_LOG"
+	not_logged "^window new"
+	[ "$(last_line)" = "block:shell" ]
+}
+
+# worktrunk's post-remove hook runs once the directory is gone.
+@test "close closes the tab of a removed worktree" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	git -C "$REPO" worktree remove "$WORKTREE"
+
+	run rex-worktree close "$WORKTREE" "$REPO"
+
+	[ "$status" -eq 0 ]
+	grep -qxF "window close -s session:app window:vraagbaak" "$REX_LOG"
+}
+
+@test "close ends the session of a long-running worktree" {
+	rex_sessions Onboarding app vraagbaak
+	rex_windows app
+	git -C "$REPO" worktree remove "$WORKTREE"
+
+	run rex-worktree close "$WORKTREE" "$REPO"
 
 	[ "$status" -eq 0 ]
 	grep -qxF "kill session:vraagbaak" "$REX_LOG"
+	not_logged "^window close"
+}
+
+# The tab moves with whatever runs in it, such as a Claude session.
+@test "promote moves the worktree's tab into a session of its own" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	echo '{"session_id": "session:vraagbaak", "initial_windows": [{"window_id": "window:initial", "block_ids": ["block:initial"]}]}' | rex_replies new
+
+	run rex-worktree promote "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	grep -qxF "new vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
+	grep -qxF "window move -s session:app window:vraagbaak --to session:vraagbaak" "$REX_LOG"
+	grep -qxF "window close -s session:vraagbaak window:initial" "$REX_LOG"
+}
+
+@test "promote gives a worktree without a tab a session of its own" {
+	rex_sessions Onboarding app
+	rex_windows app
+	echo '{"session_id": "session:vraagbaak", "initial_windows": [{"window_id": "window:initial", "block_ids": ["block:initial"]}]}' | rex_replies new
+
+	run rex-worktree promote "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	grep -qxF "new vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
+	not_logged "^window move"
+	not_logged "^window close"
+}
+
+@test "promote shows the worktree in its new session" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	echo '{"session_id": "session:vraagbaak", "initial_windows": [{"window_id": "window:initial", "block_ids": ["block:initial"]}]}' | rex_replies new
+	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
+
+	run rex-worktree promote "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	grep -qxF -- "-C client:mac do session.select session_id=session:vraagbaak window_id=window:vraagbaak" "$REX_LOG"
+}
+
+@test "promote leaves a long-running worktree's session as it is" {
+	rex_sessions Onboarding app vraagbaak
+	rex_windows shell
+
+	run rex-worktree promote "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	not_logged "^new "
+	not_logged "^window move"
+}
+
+@test "promote without a path promotes the worktree it runs in" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	echo '{"session_id": "session:vraagbaak", "initial_windows": [{"window_id": "window:initial", "block_ids": ["block:initial"]}]}' | rex_replies new
+	mkdir -p "$WORKTREE/sub"
+	cd "$WORKTREE/sub"
+
+	run rex-worktree promote
+
+	[ "$status" -eq 0 ]
+	grep -qxF "new vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
 }
 
 # worktrunk runs the same hooks from a terminal outside Rex, such as herdr.
-@test "open does nothing outside Rex" {
+@test "rex-worktree does nothing outside Rex" {
 	unset REX_BLOCK
 
 	run rex-worktree open "$WORKTREE"
@@ -73,4 +195,18 @@ JSON
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 	[ ! -e "$REX_LOG" ]
+}
+
+# The app only takes actions with Remote Control on in its settings.
+@test "promote still succeeds when the app won't show the worktree" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	echo '{"session_id": "session:vraagbaak", "initial_windows": [{"window_id": "window:initial", "block_ids": ["block:initial"]}]}' | rex_replies new
+	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
+	export REX_REFUSE=session.select
+
+	run rex-worktree promote "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Remote Control"* ]]
 }
