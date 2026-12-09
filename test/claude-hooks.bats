@@ -9,8 +9,8 @@ setup() {
 	run bash "$HOOKS/worktree-create.sh" <<<"{\"name\": \"fix+login\", \"cwd\": \"$REPO\"}"
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/fix-login" ]
-	[ "$(git -C "${lines[-1]}" branch --show-current)" = "fix/login" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/fix-login" ]
+	[ "$(git -C "$(last_line)" branch --show-current)" = "fix/login" ]
 }
 
 @test "the WorktreeRemove hook removes the worktree and its unused branch" {

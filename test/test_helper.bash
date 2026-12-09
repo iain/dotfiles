@@ -170,3 +170,10 @@ STUB
 offered() {
 	cut -f3- "$FZF_OFFERED"
 }
+
+# The last line of $output. ${lines[-1]} needs bash 4.3, and CI runs macOS's
+# bash 3.2, which install.sh must work with on a new Mac.
+last_line() {
+	# shellcheck disable=SC2154 # bats sets lines
+	printf '%s\n' "${lines[${#lines[@]}-1]}"
+}
