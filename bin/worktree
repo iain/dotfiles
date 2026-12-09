@@ -2,12 +2,12 @@
 # Usage: worktree new [--focus] <branch> [name]
 #        worktree pr [--focus] <number>
 #        worktree rm <path>
-#        worktree herdr-sync
 #
-# The one place worktrees are made, so herdr, Claude and the shell share one
-# layout, ~/Code/worktrees/<repo>/<branch-or-name-slug> (the [worktrees] directory in
-# config/herdr/config.toml). Prints the path as the last line of stdout;
-# everything else goes to stderr.
+# The one place scripts make worktrees, so Claude, /spinoff and the shell
+# share one layout, ~/Code/worktrees/<repo>/<branch-or-name-slug>, the same as
+# worktrunk's (config/worktrunk/config.toml). They're made with wt, so its
+# hooks run: each worktree gets a tab in Rex. Prints the path as the last line
+# of stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
@@ -44,9 +44,8 @@ new() {
 	path=$(checkout_of "$root" "$branch")
 	if [ -z "$path" ]; then
 		path=$(path_for "$root" "$name")
-		mkdir -p "$(dirname "$path")"
 		if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
-			git -C "$root" worktree add --quiet "$path" "$branch" >&2
+			wt -C "$root" switch "$branch" --path "$path" --no-cd --yes >&2
 		else
 			# Branch from the default branch as it is on origin now, not as it
 			# was at the last fetch.
@@ -54,12 +53,18 @@ new() {
 				git -C "$root" fetch --quiet origin "${default#origin/}" >&2
 				base=$default
 			fi
-			git -C "$root" worktree add --quiet --no-track -b "$branch" "$path" "$base" >&2
+			wt -C "$root" switch --create "$branch" --base "$base" --path "$path" --no-cd --yes >&2
 		fi
 	fi
 
-	open_in_herdr "$root" "$path"
+	show_if_asked "$path"
 	echo "$path"
+}
+
+show_if_asked() {
+	if [ "$focus" = --focus ]; then
+		REX_WORKTREE_FOCUS=1 rex-worktree open "$1" >/dev/null
+	fi
 }
 
 pr() {
@@ -75,15 +80,15 @@ pr() {
 		path=$(path_for "$root" "$branch")
 		add_pr_checkout "$root" "$number" "$branch" "$path"
 	fi
-	open_in_herdr "$root" "$path"
+	show_if_asked "$path"
 	echo "$path"
 }
 
 add_pr_checkout() {
-	local root=$1 number=$2 branch=$3 path=$4
+	local root=$1 number=$2 branch=$3 path=$4 head
 	git -C "$root" fetch --quiet origin "pull/$number/head" >&2
-	mkdir -p "$(dirname "$path")"
-	git -C "$root" worktree add --quiet -b "$branch" "$path" FETCH_HEAD >&2
+	head=$(git -C "$root" rev-parse FETCH_HEAD)
+	wt -C "$root" switch --create "$branch" --base "$head" --path "$path" --no-cd --yes >&2
 
 	# The same upstream `gh pr checkout` gives a fork's pull request, which is
 	# how `gh pr view` finds it. Pushes go to a remote that doesn't exist, as
@@ -94,25 +99,18 @@ add_pr_checkout() {
 }
 
 # Never forces: a checkout with uncommitted or untracked files stays on disk
-# and the removal fails, so nothing is lost silently. Inside herdr, a
-# worktree's workspace closes with it.
+# and the removal fails, so nothing is lost silently. worktrunk's hooks close
+# the worktree's tab or session in Rex. The branch goes by this script's rule
+# rather than worktrunk's "merged", which a review branch never is.
 remove() {
-	local path=${1:-} root branch workspace=""
+	local path=${1:-} root branch
 	if [ -z "$path" ]; then
 		usage
 	fi
 	root=$(dirname "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)")
 	branch=$(git -C "$path" branch --show-current)
 
-	if [ "${HERDR_ENV:-}" = "1" ]; then
-		workspace=$(herdr worktree list --cwd "$root" |
-			jq -r --arg path "$path" '.result.worktrees[]? | select(.path == $path) | .open_workspace_id // empty')
-	fi
-	if [ -n "$workspace" ]; then
-		herdr worktree remove --workspace "$workspace" >/dev/null
-	else
-		git -C "$root" worktree remove "$path" >&2
-	fi
+	wt -C "$root" remove "$path" --no-delete-branch --foreground --yes >&2
 
 	if [ -n "$branch" ] && ! has_own_commits "$root" "$branch"; then
 		git -C "$root" branch --quiet -D "$branch" >&2
@@ -133,43 +131,11 @@ has_own_commits() {
 	[ "$(git -C "$root" rev-list --count "$base..$branch")" != 0 ]
 }
 
-# Makes herdr's workspaces match the repo's worktrees: every checkout gets a
-# workspace named after its directory, and a workspace whose checkout was
-# deleted from disk closes, after which git forgets that checkout too.
-herdr_sync() {
-	local root listing path workspace
-	if [ "${HERDR_ENV:-}" != "1" ]; then
-		echo "worktree: herdr-sync only works inside herdr" >&2
-		exit 1
-	fi
-	root=$(repo_root)
-	listing=$(herdr worktree list --cwd "$root")
-
-	while read -r path; do
-		echo "opening $path" >&2
-		open_in_herdr "$root" "$path"
-	done < <(jq -r --arg root "$root" '.result.worktrees[] | select(.is_bare or .is_prunable | not) | select(.path != $root) | .path' <<<"$listing")
-
-	while read -r workspace; do
-		echo "closing workspace $workspace, its checkout is gone" >&2
-		herdr workspace close "$workspace" >/dev/null
-	done < <(jq -r '.result.worktrees[] | select(.is_prunable and .open_workspace_id != null) | .open_workspace_id' <<<"$listing")
-
-	git -C "$root" worktree prune
-}
-
-# Gives the worktree a herdr workspace, grouped under its repo, or finds the
-# one it already has. The workspace is named after the directory, which is
-# also the name in pitchfork's proxy URLs. Without a name of its own, herdr
-# would show the branch instead.
-open_in_herdr() {
-	if [ "${HERDR_ENV:-}" = "1" ]; then
-		herdr worktree open --cwd "$1" --path "$2" --label "$(basename "$2")" "$focus" >/dev/null
-	fi
-}
-
 command=${1:-}
 shift || true
+# worktrunk's hooks give each worktree a tab in Rex (bin/rex-worktree), but
+# leave the app where it is: --focus is for that.
+export REX_WORKTREE_FOCUS=0
 focus=--no-focus
 if [ "${1:-}" = "--focus" ]; then
 	focus=--focus
@@ -179,6 +145,5 @@ case "$command" in
 	new) new "$@" ;;
 	pr) pr "$@" ;;
 	rm) remove "$@" ;;
-	herdr-sync) herdr_sync ;;
 	*) usage ;;
 esac

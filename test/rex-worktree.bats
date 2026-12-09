@@ -210,3 +210,16 @@ JSON
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Remote Control"* ]]
 }
+
+# How bin/worktree keeps worktrunk's post-switch hook from bringing a
+# worktree made for an agent to the front.
+@test "open leaves the app where it is when REX_WORKTREE_FOCUS is 0" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
+
+	REX_WORKTREE_FOCUS=0 run rex-worktree open "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	not_logged "session.select"
+}

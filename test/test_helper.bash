@@ -7,7 +7,14 @@ setup_repos() {
 	mkdir -p "$BATS_TEST_TMPDIR/home/Code"
 	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
 	export HOME
-	unset HERDR_ENV
+	# Outside Rex unless a test stubs it, or its hooks would open real tabs.
+	unset HERDR_ENV REX_BLOCK REX_WORKTREE_FOCUS
+
+	# worktrunk with this repo's config, which mise's XDG_CONFIG_HOME would
+	# otherwise take from the real home.
+	export XDG_CONFIG_HOME=$HOME/.config
+	mkdir -p "$XDG_CONFIG_HOME/worktrunk"
+	cp "$BATS_TEST_DIRNAME/../config/worktrunk/config.toml" "$XDG_CONFIG_HOME/worktrunk/"
 
 	export GIT_CONFIG_NOSYSTEM=1
 	export GIT_CONFIG_GLOBAL=$HOME/.gitconfig
@@ -97,6 +104,20 @@ not_logged() {
 		echo "rex was called with: $(grep -- "$1" "$REX_LOG")"
 		return 1
 	fi
+}
+
+# Waits up to five seconds for the fake rex to be called with exactly this
+# line, for worktrunk's post-* hooks, which run in the background.
+eventually_logged() {
+	local tries=0
+	while ! { [ -f "$REX_LOG" ] && grep -qxF -- "$1" "$REX_LOG"; }; do
+		tries=$((tries + 1))
+		if [ "$tries" -gt 50 ]; then
+			echo "rex was never called with: $1"
+			return 1
+		fi
+		sleep 0.1
+	done
 }
 
 # Usage: rex_replies "client ls" <<<'{"clients": ...}'

@@ -44,14 +44,17 @@ setup() {
 	[ "$(last_line)" = "$HOME/Code/worktrees/app/pr-7" ]
 }
 
-@test "pr opens the worktree as a herdr workspace inside herdr" {
+@test "pr gives the review worktree a tab in Rex" {
 	open_pull_request 7
-	stub_herdr
+	stub_rex
+	rex_sessions app
+	rex_windows app
+	echo '{"window_id": "window:pr-7", "block_ids": ["block:pr-7"]}' | rex_replies "window new"
 	cd "$REPO"
 
 	worktree pr 7
 
-	grep -qxF "worktree open --cwd $REPO --path $HOME/Code/worktrees/app/pr-7 --label pr-7 --no-focus" "$HERDR_LOG"
+	grep -qxF "window new -s session:app pr-7 --cwd $HOME/Code/worktrees/app/pr-7 --focus=false --json" "$REX_LOG"
 }
 
 @test "new branches from the just-fetched default branch, without an upstream" {
@@ -102,22 +105,32 @@ setup() {
 	[ "$(last_line)" = "$HOME/Code/worktrees/app/feature" ]
 }
 
-@test "--focus switches herdr to the worktree's workspace" {
-	stub_herdr
+@test "--focus brings the worktree's tab to the front" {
+	stub_rex
+	rex_sessions app
+	rex_windows app feature
+	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
 	cd "$REPO"
 
 	worktree new --focus feature
 
-	grep -qxF "worktree open --cwd $REPO --path $HOME/Code/worktrees/app/feature --label feature --focus" "$HERDR_LOG"
+	grep -qxF -- "-C client:mac do session.select session_id=session:app window_id=window:feature" "$REX_LOG"
 }
 
-@test "names the herdr workspace after the worktree's directory, not its branch" {
-	stub_herdr
+# Through worktrunk's hooks, which leave the app where it is: worktrees made
+# this way are mostly for agents.
+@test "new gives the worktree a tab in Rex named after its directory, in the background" {
+	stub_rex
+	rex_sessions app
+	rex_windows app
+	echo '{"window_id": "window:short", "block_ids": ["block:short"]}' | rex_replies "window new"
+	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
 	cd "$REPO"
 
 	worktree new iain/long-branch-name short
 
-	grep -q "^worktree open .* --label short " "$HERDR_LOG"
+	grep -qxF "window new -s session:app short --cwd $HOME/Code/worktrees/app/short --focus=false --json" "$REX_LOG"
+	not_logged "session.select"
 }
 
 @test "rm removes a worktree and its branch when the branch has nothing of its own" {
@@ -154,50 +167,15 @@ setup() {
 	git rev-parse --verify --quiet refs/heads/feature
 }
 
-@test "rm closes the worktree's herdr workspace along with it" {
+@test "rm closes the worktree's tab in Rex along with it" {
 	cd "$REPO"
 	path=$(worktree new feature | tail -n 1)
-	stub_herdr
-	herdr_replies "worktree list" <<<"{\"result\": {\"worktrees\": [{\"path\": \"$path\", \"open_workspace_id\": \"w9\"}]}}"
+	stub_rex
+	rex_sessions app
+	rex_windows app feature
 
-	# The stub leaves the checkout in place, so deleting the branch fails after.
 	run worktree rm "$path"
 
-	grep -qxF "worktree remove --workspace w9" "$HERDR_LOG"
-}
-
-@test "herdr-sync opens worktrees without a workspace and closes those whose checkout is gone" {
-	cd "$REPO"
-	stub_herdr
-	herdr_replies "worktree list" <<EOF_JSON
-{"result": {"worktrees": [
-	{"path": "$REPO", "is_bare": false, "is_prunable": false, "open_workspace_id": "w1"},
-	{"path": "/wt/closed", "is_bare": false, "is_prunable": false, "open_workspace_id": null},
-	{"path": "/wt/gone", "is_bare": false, "is_prunable": true, "open_workspace_id": "w3"}
-]}}
-EOF_JSON
-
-	run worktree herdr-sync
-
 	[ "$status" -eq 0 ]
-	grep -qxF "worktree open --cwd $REPO --path /wt/closed --label closed --no-focus" "$HERDR_LOG"
-	grep -qxF "workspace close w3" "$HERDR_LOG"
-	[ "$(grep -c "^worktree open\|^workspace close" "$HERDR_LOG")" -eq 2 ]
-}
-
-@test "herdr-sync names already open worktree workspaces after their directory, but leaves the main checkout alone" {
-	cd "$REPO"
-	stub_herdr
-	herdr_replies "worktree list" <<EOF_JSON
-{"result": {"worktrees": [
-	{"path": "$REPO", "is_bare": false, "is_prunable": false, "open_workspace_id": "w1"},
-	{"path": "/wt/open", "is_bare": false, "is_prunable": false, "open_workspace_id": "w2"}
-]}}
-EOF_JSON
-
-	run worktree herdr-sync
-
-	[ "$status" -eq 0 ]
-	grep -qxF "worktree open --cwd $REPO --path /wt/open --label open --no-focus" "$HERDR_LOG"
-	[ "$(grep -c "^worktree open" "$HERDR_LOG")" -eq 1 ]
+	eventually_logged "window close -s session:app window:feature"
 }

@@ -9,7 +9,9 @@
 # moves it into a session of its own for long-running work. Which one a
 # worktree has is Rex's own state: a session with its name, or else a tab.
 #
-# open brings the worktree to the front and prints its terminal's ID; close
+# open brings the worktree to the front (not with --no-focus, nor with
+# REX_WORKTREE_FOCUS=0, which reaches it through worktrunk's hooks) and
+# prints its terminal's ID; close
 # closes its tab or ends its session. worktrunk's hooks call both
 # (config/worktrunk/config.toml).
 set -euo pipefail
@@ -20,7 +22,7 @@ usage() {
 }
 
 open() {
-	local focus=1 path session window terminal
+	local focus=${REX_WORKTREE_FOCUS:-1} path session window terminal
 	if [ "${1:-}" = "--no-focus" ]; then
 		focus=0
 		shift
