@@ -123,7 +123,7 @@ config/
   fish/config.fish    — shell: PATH, aliases, abbreviations
   git/                — git config, global ignore, diff attributes, allowed signers
   ghostty/config      — terminal appearance and keybinds
-  herdr/config.toml   — terminal multiplexer: worktree layout, keybindings
+  worktrunk/config.toml — wt: worktree layout, hooks that give each worktree a Rex tab
   mise/config.toml    — global mise settings, XDG + tool storage env vars, pinned tools (languages, jdx's CLIs, kubectl, uv, yq)
   sol/scripts/        — Sol launcher commands (caffeinate, Docker, test data, …)
   colima/             — settings for new Colima VMs
@@ -137,16 +137,16 @@ rc/
 bin/
   dotfiles-setup      — per-machine setup driven by mise tasks (identity, Claude, Sol, signing)
   pitchfork-supervisor — starts the pitchfork supervisor as the user for its LaunchAgent
-  worktree            — creates, opens and removes git worktrees as herdr workspaces
+  worktree            — creates, opens and removes git worktrees as Rex tabs
   git-cleanup         — removes review worktrees once their PR is merged or closed
-  herdr-palette, herdr-review-pr — herdr popups
+  rex-worktree        — gives a worktree its Rex tab or session (wt's hooks)
   claude-private      — runs Claude on a second account, with its own login and memory
   caffeine, colima-notify — keep the Mac awake; start or stop Colima, for Sol
   bsn, iban           — Dutch test data
 claude/
   CLAUDE.md           — global instructions for Claude in every project
   settings.json       — enabled plugins + marketplaces, hooks, permissions
-  hooks/ skills/      — session hooks (machine context, worktrees, herdr tab names), /spinoff
+  hooks/ skills/      — session hooks (machine context, worktrees), /spinoff
 test/                 — bats tests for bin/ and install.sh: `mise run test`
 system/               — root-owned files copied (not symlinked) by mise bootstrap
   etc/pam.d/sudo_local                                — Touch ID for sudo
@@ -188,7 +188,7 @@ In order, it:
 
 1. Upgrades **mise** itself, then the **bootstrap packages**, everything else **Homebrew** manages (Homebrew itself, formulae a project installed, casks from before the bootstrap), the **mise tools** and the **uv tools**.
 2. Removes what's no longer used: tool versions no config asks for (`mise prune`), and old Homebrew versions and downloads (`brew cleanup`).
-3. Re-runs the **Claude setup**, so a new herdr's hooks reach Claude, then updates the **Claude plugins** of both profiles (restart Claude to load them) and the **vim plugins**.
+3. Re-runs the **Claude setup**, so the tracked settings reach both profiles, then updates the **Claude plugins** of both profiles (restart Claude to load them) and the **vim plugins**.
 4. Relinks any Homebrew formula a failed upgrade left unlinked, which once took `gh` off `PATH`.
 5. Lists pending **macOS updates**. It doesn't install them, as they can need a restart: use System Settings or `softwareupdate --install`.
 

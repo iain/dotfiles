@@ -146,42 +146,6 @@ json_key() {
 	[ "$(json_key "$HOME/.claude/settings.json" autoMode)" = '{"environment":["work"]}' ]
 }
 
-# Like the real herdr, adds its hook to the default profile with an absolute
-# path unless that exact hook is already there.
-stub_herdr_integration() {
-	cat >"$BATS_TEST_TMPDIR/stubs/herdr" <<'STUB'
-#!/bin/sh
-settings=$HOME/.claude/settings.json
-hook="bash '$HOME/.claude/hooks/herdr-agent-state.sh' session"
-if [ "$1" = integration ] && ! grep -qF "$hook" "$settings"; then
-	updated=$(sed "s|\"hooks\": \[|\"hooks\": [\"$hook\", |" "$settings")
-	echo "$updated" >"$settings"
-fi
-STUB
-	chmod +x "$BATS_TEST_TMPDIR/stubs/herdr"
-}
-
-@test "claude leaves the tracked settings alone while herdr installs its hook" {
-	stub_upgrade_tools
-	stub_herdr_integration
-	echo '{"hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$REPO/claude/settings.json"
-
-	run -0 "$REPO/bin/dotfiles-setup" claude
-
-	[ "$(cat "$REPO/claude/settings.json")" = '{"hooks": ["bash ~/.claude/hooks/other.sh"]}' ]
-	grep -qF "\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"" "$HOME/.claude/settings.json"
-}
-
-@test "claude gives herdr's tracked hook the form herdr recognises, so it isn't added twice" {
-	stub_upgrade_tools
-	stub_herdr_integration
-	echo '{"hooks": ["bash ~/.claude/hooks/herdr-agent-state.sh session"]}' >"$REPO/claude/settings.json"
-
-	run -0 "$REPO/bin/dotfiles-setup" claude
-
-	[ "$(json_key "$HOME/.claude/settings.json" hooks)" = "[\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]" ]
-}
-
 # Like Anthropic's installer, puts claude in ~/.local/bin, which needn't be on PATH.
 stub_claude_installer() {
 	rm "$BATS_TEST_TMPDIR/stubs/claude"
@@ -253,10 +217,10 @@ STUB
 @test "check-claude fails and names a tracked setting a profile changed" {
 	stub_upgrade_tools
 	printf '#!/bin/sh\necho "  ❯ one@market"\n' >"$BATS_TEST_TMPDIR/stubs/claude"
-	echo '{"model": "opus", "hooks": ["bash ~/.claude/hooks/herdr-agent-state.sh session"]}' >"$REPO/claude/settings.json"
+	echo '{"model": "opus", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$REPO/claude/settings.json"
 	mkdir -p "$HOME/.claude" "$HOME/.claude-private"
-	echo "{\"model\": \"opus\", \"theme\": \"dark\", \"hooks\": [\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]}" >"$HOME/.claude/settings.json"
-	echo "{\"model\": \"sonnet\", \"hooks\": [\"bash '$HOME/.claude/hooks/herdr-agent-state.sh' session\"]}" >"$HOME/.claude-private/settings.json"
+	echo '{"model": "opus", "theme": "dark", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$HOME/.claude/settings.json"
+	echo '{"model": "sonnet", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$HOME/.claude-private/settings.json"
 
 	run -1 "$REPO/bin/dotfiles-setup" check-claude
 
@@ -441,14 +405,14 @@ open -a Sol' ]
 }
 
 # Apps launched from Sol inherit its environment, and from a terminal that
-# includes herdr's, which makes herdr in a new Ghostty think it's nested.
+# includes Rex's, which makes a shell in a new terminal think it's in Rex's pane.
 @test "sol reopens Sol without the terminal's environment, like the Dock" {
 	stub_sol
-	printf '#!/bin/sh\necho "open HERDR_ENV=$HERDR_ENV" >>"%s"\n' "$CALLS" >"$BATS_TEST_TMPDIR/stubs/open"
-	export HERDR_ENV=1
+	printf '#!/bin/sh\necho "open REX_BLOCK=$REX_BLOCK" >>"%s"\n' "$CALLS" >"$BATS_TEST_TMPDIR/stubs/open"
+	export REX_BLOCK=block:terminal
 	echo '{}' >"$HOME/.config/sol/config.json"
 
 	run -0 "$REPO/bin/dotfiles-setup" sol
 
-	[ "$(cat "$CALLS")" = "open HERDR_ENV=" ]
+	[ "$(cat "$CALLS")" = "open REX_BLOCK=" ]
 }

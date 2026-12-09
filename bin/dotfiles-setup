@@ -4,7 +4,7 @@
 # Per-machine setup that mise bootstrap's declarative sections can't express:
 # interactive git identity, fish local config, this machine's
 # signing key in allowed_signers, the read-only
-# commit-signing diagnostic, Claude plugins + rubocop MCP + herdr hooks, and
+# commit-signing diagnostic, Claude settings, plugins and rubocop MCP, and
 # Sol's shortcuts and search engine. Driven by mise tasks (see mise.toml at the repo root); each
 # subcommand is idempotent and safe to re-run.
 #
@@ -141,24 +141,11 @@ def setup_claude
 
   settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
   CLAUDE_PROFILES.each do |dir, config_dir|
-    apply_claude_settings(dir, with_herdr_hook_path(settings))
+    apply_claude_settings(dir, settings)
     puts "Installing Claude plugins and MCP servers in #{dir}..."
     env = { "CLAUDE_CONFIG_DIR" => config_dir }
     install_claude_plugins(env, settings)
     register_rubocop_mcp(env)
-  end
-
-  # Writes the untracked hook script that herdr's tracked hooks call, and
-  # registers those hooks in the default profile's settings.json if they're
-  # missing there. Always run, so a herdr upgrade that ships a new hook version
-  # reaches it; `check-claude` then reports the hooks as differing from the
-  # tracked ones, to be copied into claude/settings.json. Run once, for the
-  # default profile: every profile's hooks call the script in ~/.claude.
-  if system("command -v herdr > /dev/null 2>&1")
-    install_herdr_integration
-    install_herdr_skill
-  else
-    puts "  skip herdr integration (herdr not installed)"
   end
 end
 
@@ -245,41 +232,6 @@ def register_rubocop_mcp(env)
   end
 end
 
-def install_herdr_integration
-  system({ "CLAUDE_CONFIG_DIR" => nil }, "herdr", "integration", "install", "claude") ||
-    warn("  WARNING: could not install the herdr Claude integration")
-end
-
-# herdr writes its hook with an absolute path and only recognises that exact
-# form, so it would add the tracked hook, which uses ~ to work for any user, a
-# second time. Each profile gets the hook in herdr's form instead.
-def with_herdr_hook_path(settings)
-  portable_hook = "bash ~/.claude/hooks/herdr-agent-state.sh"
-  absolute_hook = "bash '#{CLAUDE_DEST}/hooks/herdr-agent-state.sh'"
-  JSON.parse(JSON.generate(settings).gsub(portable_hook, absolute_hook))
-end
-
-# herdr prints a Claude skill for its own CLI. It's written untracked, straight
-# into each profile, so it always matches the installed herdr.
-def install_herdr_skill
-  skill = `herdr --skill`
-  unless $?.success?
-    warn "  WARNING: could not print the herdr skill"
-    return
-  end
-
-  CLAUDE_PROFILES.each_key do |dir|
-    skill_file = dir / "skills" / "herdr" / "SKILL.md"
-    if skill_file.file? && skill_file.read == skill
-      puts "  skip herdr skill in #{dir} (up to date)"
-    else
-      FileUtils.mkdir_p(skill_file.dirname)
-      skill_file.write(skill)
-      puts "  wrote #{skill_file}"
-    end
-  end
-end
-
 # Sol keeps its settings in ~/.config/sol/config.json, but rewrites the whole
 # file atomically, which would replace a symlink, so the keys that matter are
 # merged in instead. Sol only reads the file at launch and writes its in-memory
@@ -330,8 +282,8 @@ def sol_started_at
 end
 
 # `open` hands its own environment to the app, and apps launched from Sol
-# inherit Sol's, so from a terminal herdr's variables would reach every new
-# Ghostty. With almost nothing set, the app gets the Dock's environment.
+# inherit Sol's, so from a terminal Rex's variables would reach every new
+# terminal. With almost nothing set, the app gets the Dock's environment.
 def open_sol_like_the_dock
   open_command = ENV.fetch("PATH").split(":")
                     .map { |dir| File.join(dir, "open") }
@@ -438,8 +390,8 @@ def check_signing
 end
 
 # Read-only, for `mise doctor project`: what setup_claude should have left
-# behind. Some hook scripts aren't in this repo (herdr writes its own), so a
-# skipped setup only showed up as an error on every Claude start.
+# behind. A skipped setup used to show up only as an error on every Claude
+# start.
 def check_claude
   settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
   problems = missing_claude_scripts(settings)
@@ -475,7 +427,7 @@ def changed_claude_settings(tracked)
   CLAUDE_PROFILES.each_key.filter_map do |dir|
     file = dir / "settings.json"
     current = read_claude_settings(file)
-    desired = merge_settings(current, with_herdr_hook_path(tracked))
+    desired = merge_settings(current, tracked)
     changed = desired.keys.select { |key| desired[key] != current[key] }
     if changed.any?
       "#{file} differs from claude/settings.json in: #{changed.join(", ")}"

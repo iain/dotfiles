@@ -8,7 +8,7 @@ setup_repos() {
 	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
 	export HOME
 	# Outside Rex unless a test stubs it, or its hooks would open real tabs.
-	unset HERDR_ENV REX_BLOCK REX_WORKTREE_FOCUS
+	unset REX_BLOCK REX_WORKTREE_FOCUS
 
 	# worktrunk with this repo's config, which mise's XDG_CONFIG_HOME would
 	# otherwise take from the real home.
@@ -42,32 +42,6 @@ open_pull_request() {
 	git -C "$scratch" commit --quiet --allow-empty -m "pull request $number"
 	git -C "$scratch" push --quiet origin "HEAD:refs/pull/$number/head"
 	git -C "$scratch" rev-parse HEAD
-}
-
-# Puts a fake herdr on PATH that logs each call to $HERDR_LOG, and makes
-# the scripts believe they run inside herdr. It answers "{}", or what
-# herdr_replies set for the first two words of the call.
-stub_herdr() {
-	export HERDR_ENV=1
-	export HERDR_LOG=$BATS_TEST_TMPDIR/herdr.log
-	export HERDR_REPLIES=$BATS_TEST_TMPDIR/herdr-replies
-	mkdir -p "$BATS_TEST_TMPDIR/stubs" "$HERDR_REPLIES"
-	cat >"$BATS_TEST_TMPDIR/stubs/herdr" <<'STUB'
-#!/usr/bin/env bash
-echo "$*" >>"$HERDR_LOG"
-if [ -f "$HERDR_REPLIES/$1 $2" ]; then
-	cat "$HERDR_REPLIES/$1 $2"
-else
-	echo '{}'
-fi
-STUB
-	chmod +x "$BATS_TEST_TMPDIR/stubs/herdr"
-	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
-}
-
-# Usage: herdr_replies "worktree list" <<<'{"result": ...}'
-herdr_replies() {
-	cat >"$HERDR_REPLIES/$1"
 }
 
 # Puts a fake rex on PATH that logs each call to $REX_LOG. It answers with
