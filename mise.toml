@@ -77,6 +77,7 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew:direnv"          = "latest"   # per-directory environment variables
 "brew:tmux"            = "latest"   # terminal multiplexer
 "brew:herdr"           = "latest"   # agent-aware terminal multiplexer
+"brew:worktrunk"       = "latest"   # git worktrees addressed by branch (wt)
 "brew:screen"          = "latest"   # macOS ships 4.00.03 (2006), which mangles truecolor
 "brew:zoxide"          = "latest"   # smarter cd with frecency
 # search & navigation
@@ -163,7 +164,7 @@ description = "Seed per-machine git identity and fish local config"
 run = '"$HOME/.local/bin/dotfiles-setup" identity'
 
 [tasks.setup-claude]
-description = "Install Claude Code and its plugins, register the rubocop MCP server, install herdr's hooks"
+description = "Install Claude Code and its plugins, register the rubocop MCP server"
 run = '"$HOME/.local/bin/dotfiles-setup" claude'
 
 [tasks.setup-sol]
@@ -338,7 +339,7 @@ key = "AppleSymbolicHotKeys"
 path = ["64", "enabled"]
 value = false
 
-# Free up ⌃⌥Space for the herdr palette: disable the input source switching
+# Free up ⌃⌥Space: disable the input source switching
 # shortcuts, 60 (⌃Space, previous source) and 61 (⌃⌥Space, next source), which
 # macOS only applies once a machine has a second input source.
 [[bootstrap.settings.macos.defaults_entries]]

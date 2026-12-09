@@ -17,27 +17,16 @@
         ]
       },
       {
-        "matcher": "^(startup|resume|clear|compact|fork)$",
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/herdr-agent-state.sh session",
-            "timeout": 10
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
           }
         ]
       }
     ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/herdr-tab-title.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
+    "Stop": [],
     "WorktreeCreate": [
       {
         "hooks": [

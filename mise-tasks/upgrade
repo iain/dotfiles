@@ -3,7 +3,7 @@
 #USAGE flag "-n --dry-run" help="Show what would be upgraded without changing anything"
 #
 # `mise bootstrap` only installs what's missing; this moves everything to latest
-# and cleans up after it. setup-claude runs again so a new herdr's hooks reach
+# and cleans up after it. setup-claude runs again so the tracked settings reach
 # Claude; `dotfiles-setup upgrade` covers Claude and vim plugins, relinks
 # formulae a failed upgrade left unlinked, and lists macOS updates.
 set -euo pipefail

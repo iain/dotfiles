@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Usage: rex-worktree open [--no-focus] <path>
+#        rex-worktree close <path> <main checkout>
+#        rex-worktree promote [path]
+#
+# Gives each worktree a place in Rex, named after the worktree's directory,
+# which is also the name in pitchfork's proxy URLs. The main checkout has a
+# session named after the repo, and a worktree is a tab in it, until promote
+# moves it into a session of its own for long-running work, named
+# <repo>/<worktree> so it can't be mistaken for another repo's. Which one a
+# worktree has is Rex's own state: a session with that name, or else a tab.
+#
+# open brings the worktree to the front (not with --no-focus, nor with
+# REX_WORKTREE_FOCUS=0, which reaches it through worktrunk's hooks) and
+# prints its terminal's ID; close
+# closes its tab or ends its session. worktrunk's hooks call both
+# (config/worktrunk/config.toml).
+set -euo pipefail
+
+usage() {
+	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
+	exit 2
+}
+
+open() {
+	local focus=${REX_WORKTREE_FOCUS:-1} path session window terminal
+	if [ "${1:-}" = "--no-focus" ]; then
+		focus=0
+		shift
+	fi
+	path=${1:-}
+	if [ -z "$path" ]; then
+		usage
+	fi
+	# A worktree is still usable without its tab, so this never fails the
+	# worktrunk hook that made it.
+	if ! read -r session window terminal < <(place_of "$path"); then
+		echo "rex-worktree: could not give $path a place in Rex" >&2
+		return
+	fi
+	if [ "$focus" = 1 ]; then
+		show "$session" "$window"
+	fi
+	echo "$terminal"
+}
+
+# In each Rex app showing the caller's pane.
+show() {
+	local client
+	for client in $(rex client ls -s "$REX_BLOCK" --json | jq -r '.clients[] | select(.info.kind == "app") | .client_id'); do
+		if ! rex -C "$client" "do" session.select session_id="$1" window_id="$2" >/dev/null; then
+			echo "rex-worktree: to bring worktrees to the front, turn on Remote Control in Rex's Settings, under General" >&2
+		fi
+	done
+}
+
+close() {
+	local path=${1:-} main=${2:-} label session tab
+	if [ -z "$main" ]; then
+		usage
+	fi
+	label=$(basename "$path")
+
+	session=$(session_labelled "$(own_session_label "$path" "$main")")
+	if [ -n "$session" ]; then
+		rex kill "$session" >/dev/null
+		return
+	fi
+	session=$(session_labelled "$(basename "$main")")
+	if [ -z "$session" ]; then
+		return
+	fi
+	tab=$(tab_labelled "$session" "$label")
+	if [ -n "$tab" ]; then
+		rex window close -s "$session" "${tab%% *}" >/dev/null
+	fi
+}
+
+# For a worktree that turns out to be long-running.
+promote() {
+	local path=${1:-} main label own_label repo_session tab created session initial
+	if [ -z "$path" ]; then
+		path=$(git rev-parse --show-toplevel)
+	fi
+	main=$(main_checkout "$path")
+	label=$(basename "$path")
+	own_label=$(own_session_label "$path" "$main")
+	if [ -n "$(session_labelled "$own_label")" ]; then
+		return
+	fi
+	repo_session=$(session_labelled "$(basename "$main")")
+	tab=$(tab_labelled "$repo_session" "$label")
+
+	created=$(rex new "$own_label" --window "$label" --cwd "$path" --json)
+	session=$(jq -er .session_id <<<"$created")
+	initial=$(jq -er '.initial_windows[0].window_id' <<<"$created")
+	if [ -n "$tab" ]; then
+		rex window move -s "$repo_session" "${tab%% *}" --to "$session" >/dev/null
+		rex window close -s "$session" "$initial" >/dev/null
+		show "$session" "${tab%% *}"
+	else
+		show "$session" "$initial"
+	fi
+}
+
+# Prints "<session> <window> <terminal>": the IDs of where the worktree lives,
+# which is made if it doesn't exist yet. The main checkout and long-running
+# worktrees have a session of their own, other worktrees a tab in the main
+# checkout's session.
+place_of() {
+	local path=$1 main label session tab
+	main=$(main_checkout "$path")
+	label=$(basename "$path")
+	session=$(session_labelled "$(own_session_label "$path" "$main")")
+
+	if [ "$path" = "$main" ]; then
+		session=$(session_for "$main")
+		tab=$(own_tab "$session" "$label")
+	elif [ -n "$session" ]; then
+		tab=$(own_tab "$session" "$label")
+	else
+		session=$(session_for "$main")
+		tab=$(tab_labelled "$session" "$label")
+		if [ -z "$tab" ]; then
+			tab=$(rex window new -s "$session" "$label" --cwd "$path" --focus=false --json | jq -er '"\(.window_id) \(.block_ids[0])"')
+		fi
+	fi
+	echo "$session $tab"
+}
+
+# In a session of the checkout's own: the tab named after it, which another
+# tab can come before, or else the first.
+own_tab() {
+	rex window ls -s "$1" --json | jq -er --arg label "$2" '
+		[.windows[] | "\(.window_id) \(.focused_block_id)"] as $all
+		| first(.windows[] | select(.label == $label) | "\(.window_id) \(.focused_block_id)") // $all[0]'
+}
+
+# Prints the tab's window ID and its focused terminal's ID.
+tab_labelled() {
+	rex window ls -s "$1" --json | jq -r --arg label "$2" 'first(.windows[] | select(.label == $label) | "\(.window_id) \(.focused_block_id)") // empty'
+}
+
+# The session named after the checkout's directory, created there if missing.
+session_for() {
+	local session
+	session=$(session_labelled "$(basename "$1")")
+	if [ -z "$session" ]; then
+		session=$(rex new "$(basename "$1")" --window "$(basename "$1")" --cwd "$1" --json | jq -er .session_id)
+	fi
+	echo "$session"
+}
+
+# The label of a long-running worktree's own session.
+own_session_label() {
+	echo "$(basename "$2")/$(basename "$1")"
+}
+
+main_checkout() {
+	dirname "$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)"
+}
+
+session_labelled() {
+	rex ls --json | jq -r --arg label "$1" 'first(.sessions[] | select(.label == $label) | .session_id) // empty'
+}
+
+# A terminal outside Rex has no Rex app to show a worktree in, but Rex still
+# answers it, so a worktree removed from there loses its tab too.
+in_rex() {
+	[ -n "${REX_BLOCK:-}" ]
+}
+
+rex_running() {
+	command -v rex >/dev/null && rex --autostart=false ls --quiet >/dev/null 2>&1
+}
+
+command=${1:-}
+shift || true
+case "$command" in
+	open)
+		if in_rex; then
+			open "$@"
+		fi
+		;;
+	promote)
+		if in_rex; then
+			promote "$@"
+		fi
+		;;
+	close)
+		if rex_running; then
+			close "$@"
+		fi
+		;;
+	*) usage ;;
+esac

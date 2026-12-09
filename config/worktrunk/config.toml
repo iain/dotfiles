@@ -1,0 +1,30 @@
+# worktrunk (wt): https://worktrunk.dev/config/
+#
+# Worktrees live outside their repo, in ~/Code/worktrees/<repo>/<name>. The
+# name is part of pitchfork's proxy URLs (<app>.<name>.<repo>.localhost), so
+# give a short one with --path; without it, the branch names the directory,
+# lowercase with dots and underscores as dashes, like bin/worktree names it:
+# URL labels can't hold either.
+worktree-path = "~/Code/worktrees/{{ repo }}/{{ branch | sanitize | lower | replace('.', '-') | replace('_', '-') | replace('+', '-') }}"
+
+# Each worktree has a place in Rex (bin/rex-worktree): a tab in the repo's
+# session, or a session of its own once `wt session` promoted it. wt switch
+# brings it to the front, so the shell that ran it stays where it is.
+[switch]
+cd = false
+
+# Blocking, so the tab exists once wt switch --create returns.
+[pre-start]
+rex = "rex-worktree open --no-focus '{{ worktree_path }}' >/dev/null"
+
+[post-switch]
+rex = "rex-worktree open '{{ worktree_path }}' >/dev/null"
+
+# Not pre-remove: run from the worktree's own tab, closing it would kill
+# wt remove halfway. The directory is gone by now, hence the main checkout.
+[post-remove]
+rex = "rex-worktree close '{{ worktree_path }}' '{{ primary_worktree_path }}'"
+
+[aliases]
+# Moves the current worktree's tab into a session of its own.
+session = "rex-worktree promote '{{ worktree_path }}'"

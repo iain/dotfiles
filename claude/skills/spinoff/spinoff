@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # Usage: spinoff <branch> <name> [file...] < brief
 #
-# Spin work off into its own herdr workspace: a fresh worktree of the current
-# repo in a directory called <name>, with a new Claude session in it that
-# starts on the brief from stdin. Each file, a path relative to the repo root, is copied to the same path in
-# the worktree: a checkout only brings tracked files, and a plan in a
-# gitignored directory would stay behind. Prints the worktree path.
+# Spin work off into its own tab in Rex: a fresh worktree of the current repo
+# in a directory called <name>, which bin/worktree opens as a tab in the
+# repo's session without bringing it to the front, with a new Claude session
+# in it that starts on the brief from stdin. Each file, a path relative to the
+# repo root, is copied to the same path in the worktree: a checkout only
+# brings tracked files, and a plan in a gitignored directory would stay
+# behind. Prints the worktree path.
 set -euo pipefail
 
 branch=${1:?usage: spinoff <branch> <name> [file...] < brief}
 name=${2:?usage: spinoff <branch> <name> [file...] < brief}
 shift 2
 
-if [ "${HERDR_ENV:-}" != "1" ]; then
-	echo "spinoff: not running inside herdr" >&2
+if [ -z "${REX_BLOCK:-}" ]; then
+	echo "spinoff: not running inside Rex" >&2
 	exit 1
 fi
 
 repo_root=$(git rev-parse --show-toplevel)
+
+# Its tab runs something already, which the prompt would be typed into.
+if grep -qxF "branch refs/heads/$branch" < <(git worktree list --porcelain); then
+	echo "spinoff: $branch is checked out already, pick a new branch" >&2
+	exit 1
+fi
+
 for file in "$@"; do
 	if [ ! -f "$repo_root/$file" ]; then
 		echo "spinoff: $repo_root/$file does not exist" >&2
@@ -33,34 +42,20 @@ for file in "$@"; do
 	cp "$repo_root/$file" "$worktree/$file"
 done
 
-# herdr refuses agent arguments with newlines or tabs, so the brief goes in a
-# file and the prompt only points at it. The worktree's own git dir keeps the
-# file out of commits, and it goes when the worktree does.
+# The brief goes in a file and the prompt only points at it, as a prompt
+# typed into the tab's shell can't hold newlines. The worktree's own git dir
+# keeps the file out of commits, and it goes when the worktree does.
 brief=$(git -C "$worktree" rev-parse --path-format=absolute --git-path spinoff-brief.md)
 cat >"$brief"
 
-workspace_id=$(herdr worktree list --cwd "$worktree" |
-	jq -er --arg worktree "$worktree" '.result.worktrees[] | select(.path == $worktree) | .open_workspace_id')
-pane_id=$(herdr pane list --workspace "$workspace_id" | jq -er '.result.panes[0].pane_id')
-
-# The worktree's directory is the name's slug, which fits herdr's agent names
-# apart from their 32-character limit. A longer one loses its cut-off word.
-agent_name=$(basename "$worktree")
-if [ ${#agent_name} -gt 32 ]; then
-	agent_name=${agent_name:0:32}
-	agent_name=${agent_name%-*}
+# Typed into the tab's shell rather than run as the tab's program, so the
+# shell is still there when Claude exits.
+terminal=$(rex-worktree open --no-focus "$worktree")
+if [ -z "$terminal" ]; then
+	echo "spinoff: created $worktree, but its Claude session did not start: it has no tab in Rex" >&2
+	exit 1
 fi
-# Claude takes longer than herdr's default 30 seconds to be ready in a fresh
-# worktree. herdr giving up only stops the wait: the prompt is an argument, so
-# a Claude that is running got it.
-if ! herdr agent start "$agent_name" --kind claude --pane "$pane_id" --timeout 120000 -- "Read $brief: it is your brief for this task." >&2; then
-	agent=$(herdr pane get "$pane_id" | jq -r '.result.pane.agent // empty')
-	if [ "$agent" = "claude" ]; then
-		echo "spinoff: herdr stopped waiting, but Claude is running in $pane_id" >&2
-	else
-		echo "spinoff: created $worktree, but its Claude session did not start" >&2
-		exit 1
-	fi
-fi
+rex send -b "$terminal" "claude 'Read $brief: it is your brief for this task.'"
+rex send-key -b "$terminal" enter
 
 echo "$worktree"

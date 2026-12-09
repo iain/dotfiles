@@ -31,5 +31,5 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "4.0"
-      - run: brew install bats-core
+      - run: brew install bats-core worktrunk
       - run: bats test

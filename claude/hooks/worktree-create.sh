@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WorktreeCreate hook: create Claude's worktrees with bin/worktree, so they land
-# where herdr and the shell put theirs. Claude reads the last line of stdout
+# where wt and the shell put theirs, as a tab in Rex. Claude reads the last line of stdout
 # as the path.
 set -euo pipefail
 
