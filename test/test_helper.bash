@@ -5,7 +5,8 @@
 setup_repos() {
 	# Physical, as git reports worktree paths with /var resolved to /private/var.
 	mkdir -p "$BATS_TEST_TMPDIR/home/Code"
-	export HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
+	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
+	export HOME
 	unset HERDR_ENV
 
 	export GIT_CONFIG_NOSYSTEM=1

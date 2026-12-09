@@ -87,7 +87,7 @@ cd "$root" || exit 1
 runner=()
 if command -v mise >/dev/null 2>&1 \
    && { [ -f mise.toml ] || [ -f .mise.toml ] || [ -f .tool-versions ] || [ -f .ruby-version ] \
-        || mise config 2>/dev/null | grep -q .; }; then
+        || grep -q . <<<"$(mise config 2>/dev/null)"; }; then
   runner=(mise exec --)
 fi
 
