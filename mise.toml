@@ -193,6 +193,10 @@ description = "Restart the pitchfork supervisor LaunchAgent, e.g. after upgradin
 alias = "pfr"
 run = 'launchctl kickstart -k "gui/$(id -u)/dev.mise.pitchfork"'
 
+[tasks.restart-rex]
+description = "Restart the Rex server LaunchAgent, e.g. after a Rex update; ends what runs in its terminals"
+run = 'launchctl kickstart -k "gui/$(id -u)/dev.mise.rex-server"'
+
 # Auto-run by `mise bootstrap` as its final task phase.
 [tasks.bootstrap]
 depends = ["setup-identity", "setup-claude", "setup-sol"]
@@ -244,6 +248,13 @@ description = "Loopback 443 forwards to the proxy"
 depends = "pitchfork-proxy"
 run = "nc -z -G 2 127.0.0.1 443"
 hint = "Run `sudo launchctl kickstart system/dev.dotfiles.pitchfork-pf`"
+
+# Another server on Rex's socket keeps the LaunchAgent's from starting, and
+# may lack the login's SSH agent.
+[doctor.checks.rex-server]
+description = "The Rex server is the one the LaunchAgent runs"
+run = '[ "$(rex whoami --json --autostart=false | jq .pid)" = "$(launchctl print "gui/$(id -u)/dev.mise.rex-server" | awk "/^\tpid = /{print \$3}")" ]'
+hint = "Stop the other server with `rex server stop`, from outside Rex: it ends what runs in its terminals"
 
 # The same checks as zvasva/mac-setup's: the include only carries [bootstrap].
 [doctor.checks.filevault]
@@ -426,6 +437,22 @@ killall Finder Dock SystemUIServer 2>/dev/null || true
 program = "~/.local/bin/pitchfork-supervisor"
 run_at_load = true
 keep_alive_on_failure = true
+
+# ── The Rex server, started at login so it always has the login's environment:
+#    its terminals fall back to the SSH agent the server has, and one that a
+#    `rex` command started from an SSH login has none. Rex refuses a socket in
+#    use, so while another server holds it this one exits and launchd retries,
+#    taking over once that one stops. Always restarted, since Rex can't run as
+#    a macOS service itself (`rex server install` is Linux and Windows only).
+#    The cask's `rex` links to this binary in the app.
+[bootstrap.macos.launchd.agents.rex-server]
+program = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+args = ["server", "run", "--log-max-size", "50MiB"]
+environment = { PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+working_directory = "~"
+stderr_path = "{{ env.XDG_STATE_HOME | default(value=env.HOME ~ '/.local/state') }}/rex/launchd.log"
+run_at_load = true
+keep_alive = true
 
 # Touch ID for sudo. sudo_local is the include Apple keeps across OS updates.
 [bootstrap.files."/etc/pam.d/sudo_local"]
