@@ -6,8 +6,9 @@
 # Gives each worktree a place in Rex, named after the worktree's directory,
 # which is also the name in pitchfork's proxy URLs. The main checkout has a
 # session named after the repo, and a worktree is a tab in it, until promote
-# moves it into a session of its own for long-running work. Which one a
-# worktree has is Rex's own state: a session with its name, or else a tab.
+# moves it into a session of its own for long-running work, named
+# <repo>/<worktree> so it can't be mistaken for another repo's. Which one a
+# worktree has is Rex's own state: a session with that name, or else a tab.
 #
 # open brings the worktree to the front (not with --no-focus, nor with
 # REX_WORKTREE_FOCUS=0, which reaches it through worktrunk's hooks) and
@@ -55,7 +56,7 @@ close() {
 	fi
 	label=$(basename "$path")
 
-	session=$(session_labelled "$label")
+	session=$(session_labelled "$(own_session_label "$path" "$main")")
 	if [ -n "$session" ]; then
 		rex kill "$session" >/dev/null
 		return
@@ -72,18 +73,20 @@ close() {
 
 # For a worktree that turns out to be long-running.
 promote() {
-	local path=${1:-} label repo_session tab created session initial
+	local path=${1:-} main label own_label repo_session tab created session initial
 	if [ -z "$path" ]; then
 		path=$(git rev-parse --show-toplevel)
 	fi
+	main=$(main_checkout "$path")
 	label=$(basename "$path")
-	if [ -n "$(session_labelled "$label")" ]; then
+	own_label=$(own_session_label "$path" "$main")
+	if [ -n "$(session_labelled "$own_label")" ]; then
 		return
 	fi
-	repo_session=$(session_labelled "$(basename "$(main_checkout "$path")")")
+	repo_session=$(session_labelled "$(basename "$main")")
 	tab=$(tab_labelled "$repo_session" "$label")
 
-	created=$(rex new "$label" --cwd "$path" --json)
+	created=$(rex new "$own_label" --cwd "$path" --json)
 	session=$(jq -er .session_id <<<"$created")
 	initial=$(jq -er '.initial_windows[0].window_id' <<<"$created")
 	if [ -n "$tab" ]; then
@@ -103,7 +106,7 @@ place_of() {
 	local path=$1 main label session tab
 	main=$(main_checkout "$path")
 	label=$(basename "$path")
-	session=$(session_labelled "$label")
+	session=$(session_labelled "$(own_session_label "$path" "$main")")
 
 	if [ "$path" = "$main" ]; then
 		session=$(session_for "$main")
@@ -137,6 +140,11 @@ session_for() {
 		session=$(rex new "$(basename "$1")" --cwd "$1" --json | jq -er .session_id)
 	fi
 	echo "$session"
+}
+
+# The label of a long-running worktree's own session.
+own_session_label() {
+	echo "$(basename "$2")/$(basename "$1")"
 }
 
 main_checkout() {
