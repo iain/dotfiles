@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Usage: rex-worktree open [--no-focus] <path>
+#        rex-worktree close <path>
+#
+# Gives each worktree its own Rex session, named after the worktree's
+# directory, which is also the name in pitchfork's proxy URLs. worktrunk's
+# hooks call this (config/worktrunk/config.toml). Prints the session's ID.
+set -euo pipefail
+
+usage() {
+	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
+	exit 2
+}
+
+open() {
+	local focus=1 path label session
+	if [ "${1:-}" = "--no-focus" ]; then
+		focus=0
+		shift
+	fi
+	path=${1:-}
+	if [ -z "$path" ]; then
+		usage
+	fi
+	label=$(basename "$path")
+
+	session=$(session_labelled "$label")
+	if [ -z "$session" ]; then
+		session=$(rex new "$label" --cwd "$path" --json | jq -er .session_id)
+	fi
+	if [ "$focus" = 1 ]; then
+		show "$session"
+	fi
+	echo "$session"
+}
+
+# In each Rex app showing the caller's pane.
+show() {
+	local client
+	for client in $(rex client ls -s "$REX_BLOCK" --json | jq -r '.clients[] | select(.info.kind == "app") | .client_id'); do
+		rex -C "$client" "do" session.select session_id="$1" >/dev/null
+	done
+}
+
+close() {
+	local path=${1:-} session
+	if [ -z "$path" ]; then
+		usage
+	fi
+	session=$(session_labelled "$(basename "$path")")
+	if [ -n "$session" ]; then
+		rex kill "$session" >/dev/null
+	fi
+}
+
+session_labelled() {
+	rex ls --json | jq -r --arg label "$1" 'first(.sessions[] | select(.label == $label) | .session_id) // empty'
+}
+
+command=${1:-}
+shift || true
+# Outside Rex, such as in herdr, there's no app to show a session in.
+if [ -z "${REX_BLOCK:-}" ]; then
+	exit 0
+fi
+case "$command" in
+	open) open "$@" ;;
+	close) close "$@" ;;
+	*) usage ;;
+esac

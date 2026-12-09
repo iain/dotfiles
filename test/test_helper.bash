@@ -63,6 +63,43 @@ herdr_replies() {
 	cat >"$HERDR_REPLIES/$1"
 }
 
+# Puts a fake rex on PATH that logs each call to $REX_LOG. It answers with
+# what rex_replies set for the first two words of the call, or else for the
+# first word, or else "{}". REX_BLOCK names the pane the scripts run in.
+stub_rex() {
+	export REX_BLOCK=block:caller
+	export REX_LOG=$BATS_TEST_TMPDIR/rex.log
+	export REX_REPLIES=$BATS_TEST_TMPDIR/rex-replies
+	mkdir -p "$BATS_TEST_TMPDIR/stubs" "$REX_REPLIES"
+	cat >"$BATS_TEST_TMPDIR/stubs/rex" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$REX_LOG"
+if [ -f "$REX_REPLIES/$1 $2" ]; then
+	cat "$REX_REPLIES/$1 $2"
+elif [ -f "$REX_REPLIES/$1" ]; then
+	cat "$REX_REPLIES/$1"
+else
+	echo '{}'
+fi
+STUB
+	chmod +x "$BATS_TEST_TMPDIR/stubs/rex"
+	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
+}
+
+# Usage: rex_replies "client ls" <<<'{"clients": ...}'
+rex_replies() {
+	cat >"$REX_REPLIES/$1"
+}
+
+# Makes the fake rex list sessions with these labels, as session:<label>.
+rex_sessions() {
+	local label sessions='[]'
+	for label in "$@"; do
+		sessions=$(jq -c --arg label "$label" '. + [{session_id: ("session:" + $label), label: $label}]' <<<"$sessions")
+	done
+	jq -n --argjson sessions "$sessions" '{sessions: $sessions}' | rex_replies ls
+}
+
 # Puts a fake gh on PATH. `gh pr view <n>` answers with the state set by
 # pull_request_state. `gh pr list` answers from the pull requests that
 # merged_pull_request added, filtered by --author @me and --head, and formatted
