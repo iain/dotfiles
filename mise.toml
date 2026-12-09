@@ -146,6 +146,9 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew-cask:macshot"                       = "latest"   # screenshots; updates itself via Sparkle
 "brew-cask:sol"                           = "latest"   # launcher on ⌘Space; updates itself
 "brew-cask:ghostty"                       = "latest"   # terminal
+# Terminal multiplexer, with the rex CLI; updates itself. Adopted, as a copy
+# installed by hand would otherwise be replaced, even while it runs.
+"brew-cask:rex-app"                       = { adopt = true }
 "brew-cask:macvim-app"                    = "latest"   # vim GUI, launched from the Dock
 "brew-cask:firefox"                       = "latest"   # browser
 "brew-cask:linear"                        = "latest"   # issue tracker
