@@ -137,6 +137,7 @@ setup() {
 	cd "$REPO"
 
 	worktree new iain/long-branch-name short
+	wait_for_post_switch "$HOME/Code/worktrees/app/short"
 
 	grep -qxF "window new -s session:app short --cwd $HOME/Code/worktrees/app/short --focus=false --json" "$REX_LOG"
 	not_logged "session.select"

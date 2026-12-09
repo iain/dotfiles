@@ -99,6 +99,25 @@ eventually_logged() {
 	done
 }
 
+# Waits up to five seconds for worktrunk's background post-switch hook on the
+# path to finish: it has listed tabs (after pre-start did once) and no
+# rex-worktree for the path runs any more.
+wait_for_post_switch() {
+	local path=$1 tries=0 listed
+	while true; do
+		listed=$(grep -c '^window ls' "$REX_LOG" 2>/dev/null || true)
+		if [ "${listed:-0}" -ge 2 ] && ! pgrep -f "rex-worktree open.*$path" >/dev/null; then
+			return 0
+		fi
+		tries=$((tries + 1))
+		if [ "$tries" -gt 50 ]; then
+			echo "worktrunk's post-switch hook on $path never finished"
+			return 1
+		fi
+		sleep 0.1
+	done
+}
+
 # Usage: rex_replies "client ls" <<<'{"clients": ...}'
 rex_replies() {
 	cat >"$REX_REPLIES/$1"
