@@ -1,4 +1,5 @@
 load test_helper
+bats_require_minimum_version 1.5.0
 
 setup() {
 	setup_repos
@@ -235,4 +236,18 @@ JSON
 
 	[ "$status" -eq 0 ]
 	not_logged "session.select"
+}
+
+# worktrunk's pre-start hook runs it, and a failing hook fails `wt switch
+# --create` after the worktree was already made.
+@test "open warns but succeeds, printing no terminal, when Rex can't make the tab" {
+	rex_sessions Onboarding app
+	rex_windows app
+	export REX_REFUSE="window new"
+
+	run --separate-stderr rex-worktree open "$WORKTREE"
+
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	[[ "$stderr" == *"rex-worktree: could not give $WORKTREE a place in Rex"* ]]
 }

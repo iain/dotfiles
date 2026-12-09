@@ -32,7 +32,12 @@ open() {
 	if [ -z "$path" ]; then
 		usage
 	fi
-	read -r session window terminal < <(place_of "$path")
+	# A worktree is still usable without its tab, so this never fails the
+	# worktrunk hook that made it.
+	if ! read -r session window terminal < <(place_of "$path"); then
+		echo "rex-worktree: could not give $path a place in Rex" >&2
+		return
+	fi
 	if [ "$focus" = 1 ]; then
 		show "$session" "$window"
 	fi
