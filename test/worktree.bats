@@ -95,6 +95,15 @@ setup() {
 	[ "$(git -C "$(last_line)" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
 }
 
+# Capitals, dots and underscores would break pitchfork's proxy URLs.
+@test "wt names a branch's worktree the way new does" {
+	cd "$REPO"
+
+	wt switch --create iain/NFKO-12_fix.v1.2 --no-cd --yes
+
+	[ -d "$HOME/Code/worktrees/app/iain-nfko-12-fix-v1-2" ]
+}
+
 @test "new again returns the existing worktree" {
 	cd "$REPO"
 	worktree new feature

@@ -19,7 +19,8 @@ repo_root() {
 	dirname "$(git rev-parse --path-format=absolute --git-common-dir)"
 }
 
-# herdr's branch_to_path_slug: lowercase, every other run of characters one "-".
+# Lowercase, every other run of characters one "-", as pitchfork's proxy URLs
+# need. worktrunk's worktree-path comes close, short of regex replacement.
 path_for() {
 	local slug
 	slug=$(printf '%s' "$2" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
