@@ -5,7 +5,8 @@
 setup_repos() {
 	# Physical, as git reports worktree paths with /var resolved to /private/var.
 	mkdir -p "$BATS_TEST_TMPDIR/home/Code"
-	export HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
+	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
+	export HOME
 	unset HERDR_ENV
 
 	export GIT_CONFIG_NOSYSTEM=1
@@ -168,4 +169,11 @@ STUB
 # The visible text of the rows fzf was offered, without the two hidden fields.
 offered() {
 	cut -f3- "$FZF_OFFERED"
+}
+
+# The last line of $output. ${lines[-1]} needs bash 4.3, and CI runs macOS's
+# bash 3.2, which install.sh must work with on a new Mac.
+last_line() {
+	# shellcheck disable=SC2154 # bats sets lines
+	printf '%s\n' "${lines[${#lines[@]}-1]}"
 }

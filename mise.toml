@@ -16,10 +16,10 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # The team's privacy and security settings (firewall, ad tracking, analytics,
-# screen lock), shared with coworkers. Where this file sets the same key, it wins.
-# Pinned to a commit: an include may add hooks and root-owned files, so review a
-# team change before bumping the SHA.
-include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b490f3f5bcd9bbc37b0ba467800af756a122b558"]
+# screen lock, security updates), shared with coworkers. Where this file sets the
+# same key, it wins. Pinned to a commit: an include may add hooks and root-owned
+# files, so review a team change before bumping the SHA.
+include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=fb99c410ad49867b007af9dd49eac3aa3e4b27e8"]
 
 # Repositories other config links into, cloned before the dotfiles phase. With
 # no `ref`, an existing checkout is left at whatever commit it's on. The URL
@@ -174,39 +174,15 @@ run = '"$HOME/.local/bin/dotfiles-setup" sol'
 description = "Read-only diagnostic of the commit-signing chain"
 run = '"$HOME/.local/bin/dotfiles-setup" signing'
 
-# `mise bootstrap` only installs what's missing; this moves everything to latest
-# and cleans up after it. setup-claude runs again so a new herdr's hooks reach
-# Claude; `dotfiles-setup upgrade` covers Claude and vim plugins, relinks
-# formulae a failed upgrade left unlinked, and lists macOS updates.
-[tasks.upgrade]
-description = "Upgrade mise, packages, tools and plugins, then clean up old versions"
-usage = 'flag "-n --dry-run" help="Show what would be upgraded without changing anything"'
-run = '''
-if [ "${usage_dry_run:-false}" = "true" ]; then
-  mise version
-  mise bootstrap packages upgrade --dry-run
-  brew upgrade --dry-run
-  mise upgrade --dry-run
-  uv tool list --outdated
-  mise prune --dry-run
-  brew cleanup --dry-run
-  "$HOME/.local/bin/dotfiles-setup" upgrade --dry-run
-else
-  mise self-update --yes
-  mise bootstrap packages upgrade --yes
-  brew upgrade
-  mise upgrade
-  uv tool upgrade --all
-  mise prune --yes
-  brew cleanup
-  "$HOME/.local/bin/dotfiles-setup" claude
-  "$HOME/.local/bin/dotfiles-setup" upgrade
-fi
-'''
+# Longer tasks, such as `upgrade`, are scripts in mise-tasks/.
 
 [tasks.test]
 description = "Run the tests of the scripts in bin/ and install.sh"
 run = "bats test"
+
+[tasks.lint]
+description = "Run the pre-commit linters (hk.pkl) on every file"
+run = "hk check --all"
 
 [tasks.restart-pitchfork]
 description = "Restart the pitchfork supervisor LaunchAgent, e.g. after upgrading pitchfork"
@@ -264,6 +240,22 @@ description = "Loopback 443 forwards to the proxy"
 depends = "pitchfork-proxy"
 run = "nc -z -G 2 127.0.0.1 443"
 hint = "Run `sudo launchctl kickstart system/dev.dotfiles.pitchfork-pf`"
+
+# The same checks as zvasva/mac-setup's: the include only carries [bootstrap].
+[doctor.checks.filevault]
+description = "FileVault encrypts the disk"
+run = "fdesetup isactive"
+hint = "Turn on FileVault in System Settings › Privacy & Security, and keep the recovery key in your password manager"
+
+[doctor.checks.gatekeeper]
+description = "Gatekeeper checks downloaded apps"
+run = '[ "$(spctl --status)" = "assessments enabled" ]'
+hint = "Run `sudo spctl --global-enable`"
+
+[doctor.checks.sip]
+description = "System Integrity Protection is on"
+run = '[ "$(csrutil status)" = "System Integrity Protection status: enabled." ]'
+hint = "Restart into Recovery and run `csrutil enable` in its Terminal"
 
 # ── macOS defaults — declarative `defaults write` entries. ───────────────────
 [bootstrap.settings.macos.defaults.NSGlobalDomain]

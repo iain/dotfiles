@@ -153,6 +153,8 @@ system/               — root-owned files copied (not symlinked) by mise bootst
   etc/pf.anchors/dotfiles-pitchfork                   — forwards loopback 443 to pitchfork's proxy on 8443
   etc/ssh/sshd_config.d/050-mldsa.conf                — lets Remote Login accept post-quantum keys
   Library/LaunchDaemons/dev.dotfiles.pitchfork-pf.plist — loads that rule at boot
+mise-tasks/           — longer mise tasks as scripts
+hk.pkl                — linters hk runs before each commit
 install.sh            — first thing on a new Mac: machine name, Homebrew, SSH keys, gh, mise, bootstrap. Outside bin/, so it isn't linked onto PATH
 mise.toml             — the mise bootstrap config (packages, system files, dotfiles, login shell, macOS defaults, LaunchAgents, setup tasks)
 ```
@@ -166,9 +168,12 @@ mise bootstrap status          # what's drifted from the declared state
 mise dotfiles apply -n         # preview dotfile symlink changes
 mise run setup-identity        # (re)seed git identity / fish-local
 mise run check-signing         # audit the commit-signing chain
-mise doctor project            # check drift, GitHub login, signing and pitchfork
+mise doctor project            # check drift, GitHub login, signing, pitchfork, FileVault, Gatekeeper and SIP
 mise run test                  # bats tests of the scripts in bin/ and install.sh
+mise run lint                  # the pre-commit linters (hk.pkl) on every file
 ```
+
+CI runs both on every push and pull request.
 
 ## Upgrading
 

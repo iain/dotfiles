@@ -196,7 +196,7 @@ is_merged_pr_head() {
 }
 
 is_merged_into_default() {
-  printf '%s\n' "$merged_branches" | grep -qxF "$1"
+  grep -qxF "$1" <<<"$merged_branches"
 }
 
 # The pull request a review branch from `worktree pr` checks out, found

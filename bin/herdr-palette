@@ -132,6 +132,7 @@ palette_options=(--print-query --bind enter:accept-or-print-query)
 if in_git_repo; then
 	# While nothing matches, the footer tells what Enter will do. fzf runs the
 	# footer command with $SHELL, which is fish here, so ask for bash.
+	# shellcheck disable=SC2016 # bash expands it, not this script
 	palette_options+=(--with-shell "bash -c" --bind 'result:transform-footer:if [ "$FZF_MATCH_COUNT" = 0 ]; then printf "↵  new worktree %s" "$(branch_name {q})"; fi')
 fi
 choice=$({ agent_rows; action_rows; machine_rows; workspace_rows; worktree_rows; } | format_rows | pick herdr "${palette_options[@]}")

@@ -11,7 +11,7 @@ setup() {
 	run worktree pr 7
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/pr-7" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/pr-7" ]
 	[ "$(git -C "$HOME/Code/worktrees/app/pr-7" rev-parse HEAD)" = "$head" ]
 	[ "$(git -C "$HOME/Code/worktrees/app/pr-7" branch --show-current)" = "pr-7" ]
 }
@@ -41,7 +41,7 @@ setup() {
 	run worktree pr 7
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/pr-7" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/pr-7" ]
 }
 
 @test "pr opens the worktree as a herdr workspace inside herdr" {
@@ -61,7 +61,7 @@ setup() {
 	run worktree new feature/thing
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/feature-thing" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/feature-thing" ]
 	cd "$HOME/Code/worktrees/app/feature-thing"
 	[ "$(git branch --show-current)" = "feature/thing" ]
 	[ "$(git rev-parse HEAD)" = "$newest" ]
@@ -77,7 +77,7 @@ setup() {
 	run worktree new existing
 
 	[ "$status" -eq 0 ]
-	[ "$(git -C "${lines[-1]}" rev-parse HEAD)" = "$(git rev-parse existing)" ]
+	[ "$(git -C "$(last_line)" rev-parse HEAD)" = "$(git rev-parse existing)" ]
 }
 
 # The directory name ends up in pitchfork's proxy URLs, where a ticket number
@@ -88,8 +88,8 @@ setup() {
 	run worktree new iain/NFKO-123-redesign-the-vraagbaak-page "Vraagbaak redesign"
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/vraagbaak-redesign" ]
-	[ "$(git -C "${lines[-1]}" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/vraagbaak-redesign" ]
+	[ "$(git -C "$(last_line)" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
 }
 
 @test "new again returns the existing worktree" {
@@ -99,7 +99,7 @@ setup() {
 	run worktree new feature
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/feature" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/feature" ]
 }
 
 @test "--focus switches herdr to the worktree's workspace" {

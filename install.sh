@@ -42,7 +42,8 @@ install_gh() {
 # Ed25519 one. ssh-keygen asks for the passphrase.
 create_ssh_key() {
 	if [ ! -f "$HOME/.ssh/id_rsa" ]; then
-		mkdir -p -m 700 "$HOME/.ssh"
+		mkdir -p "$HOME/.ssh"
+		chmod 700 "$HOME/.ssh"
 		ssh-keygen -t rsa -b 4096 -f "$HOME/.ssh/id_rsa"
 	fi
 }
@@ -52,7 +53,7 @@ create_ssh_key() {
 log_in_to_github() {
 	if ! gh auth status --hostname github.com >/dev/null 2>&1; then
 		gh auth login --hostname github.com --git-protocol ssh --web --scopes admin:ssh_signing_key
-	elif ! gh auth status --hostname github.com 2>&1 | grep -q admin:ssh_signing_key; then
+	elif ! grep -q admin:ssh_signing_key <<<"$(gh auth status --hostname github.com 2>&1)"; then
 		gh auth refresh --hostname github.com --scopes admin:ssh_signing_key
 	fi
 }

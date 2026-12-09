@@ -16,7 +16,7 @@ JSON
 	run spinoff iain/NFKO-123-redesign-the-vraagbaak-page vraagbaak-redesign <<<"the brief"
 
 	[ "$status" -eq 0 ]
-	[ "${lines[-1]}" = "$HOME/Code/worktrees/app/vraagbaak-redesign" ]
-	[ "$(git -C "${lines[-1]}" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
+	[ "$(last_line)" = "$HOME/Code/worktrees/app/vraagbaak-redesign" ]
+	[ "$(git -C "$(last_line)" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
 	grep -q "^agent start vraagbaak-redesign --kind claude --pane w2:p1 " "$HERDR_LOG"
 }
