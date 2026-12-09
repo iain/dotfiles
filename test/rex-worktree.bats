@@ -124,6 +124,20 @@ JSON
 	not_logged "^window close"
 }
 
+# Such as from git-cleanup in another terminal: the tab would stay, in a
+# directory that's gone.
+@test "close closes the tab when run outside Rex too" {
+	rex_sessions Onboarding app
+	rex_windows app vraagbaak
+	unset REX_BLOCK
+	git -C "$REPO" worktree remove "$WORKTREE"
+
+	run rex-worktree close "$WORKTREE" "$REPO"
+
+	[ "$status" -eq 0 ]
+	grep -qxF "window close -s session:app window:vraagbaak" "$REX_LOG"
+}
+
 # Such as another repo's session, as names repeat across repos.
 @test "close leaves alone a session that only shares the worktree's name" {
 	rex_sessions Onboarding app vraagbaak

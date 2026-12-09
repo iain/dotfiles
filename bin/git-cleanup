@@ -121,9 +121,10 @@ busy_agent_dirs() {
   done
 }
 
-# Empty outside Rex, which can't see agents running elsewhere.
+# Asked from any terminal, while Rex runs. Empty otherwise: Rex can't see
+# agents running elsewhere.
 busy_agents=""
-if [ -n "${REX_BLOCK:-}" ]; then
+if command -v rex >/dev/null && rex --autostart=false ls --quiet >/dev/null 2>&1; then
   busy_agents=$(busy_agent_dirs 2>/dev/null || true)
 fi
 

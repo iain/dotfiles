@@ -160,15 +160,33 @@ session_labelled() {
 	rex ls --json | jq -r --arg label "$1" 'first(.sessions[] | select(.label == $label) | .session_id) // empty'
 }
 
+# A terminal outside Rex has no Rex app to show a worktree in, but Rex still
+# answers it, so a worktree removed from there loses its tab too.
+in_rex() {
+	[ -n "${REX_BLOCK:-}" ]
+}
+
+rex_running() {
+	command -v rex >/dev/null && rex --autostart=false ls --quiet >/dev/null 2>&1
+}
+
 command=${1:-}
 shift || true
-# Outside Rex, such as in herdr, there's no app to show a worktree in.
-if [ -z "${REX_BLOCK:-}" ]; then
-	exit 0
-fi
 case "$command" in
-	open) open "$@" ;;
-	close) close "$@" ;;
-	promote) promote "$@" ;;
+	open)
+		if in_rex; then
+			open "$@"
+		fi
+		;;
+	promote)
+		if in_rex; then
+			promote "$@"
+		fi
+		;;
+	close)
+		if rex_running; then
+			close "$@"
+		fi
+		;;
 	*) usage ;;
 esac

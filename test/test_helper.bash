@@ -7,8 +7,13 @@ setup_repos() {
 	mkdir -p "$BATS_TEST_TMPDIR/home/Code"
 	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
 	export HOME
-	# Outside Rex unless a test stubs it, or its hooks would open real tabs.
+	# Outside Rex, and with no Rex running, unless a test stubs it: the real
+	# one answers from any terminal, and its hooks would open real tabs.
 	unset REX_BLOCK REX_WORKTREE_FOCUS
+	mkdir -p "$BATS_TEST_TMPDIR/stubs"
+	printf '#!/bin/sh\necho "Error: no Rex server is running" >&2\nexit 1\n' >"$BATS_TEST_TMPDIR/stubs/rex"
+	chmod +x "$BATS_TEST_TMPDIR/stubs/rex"
+	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
 
 	# worktrunk with this repo's config, which mise's XDG_CONFIG_HOME would
 	# otherwise take from the real home.

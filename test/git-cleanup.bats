@@ -109,3 +109,19 @@ JSON
 	[ -d "$HOME/Code/worktrees/app/pr-7" ]
 	[[ "$output" == *"pr-7: an agent is still working in $HOME/Code/worktrees/app/pr-7, skipping"* ]]
 }
+
+# Rex answers from any terminal, not just its own panes.
+@test "keeps a busy agent's worktree when run outside Rex too" {
+	pull_request_state 7 MERGED
+	stub_rex
+	unset REX_BLOCK
+	echo "block:agent" | rex_replies "block ls"
+	rex_replies "block call" <<JSON
+{"foreground": {"cwd": "$HOME/Code/worktrees/app/pr-7"}, "records": [{"state": "blocked", "app": "claude-code"}]}
+JSON
+
+	run git-cleanup
+
+	[ -d "$HOME/Code/worktrees/app/pr-7" ]
+	[[ "$output" == *"pr-7: an agent is still working in $HOME/Code/worktrees/app/pr-7, skipping"* ]]
+}
