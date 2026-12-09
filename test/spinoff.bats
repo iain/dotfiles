@@ -25,6 +25,31 @@ setup() {
 	grep -qxF "send-key -b block:vraagbaak-redesign enter" "$REX_LOG"
 }
 
+# Its tab runs something already, such as the Claude that called spinoff, and
+# the prompt would be typed into that.
+@test "spinoff refuses a branch that's checked out already" {
+	cd "$REPO"
+	git worktree add --quiet -b iain/thing "$HOME/Code/worktrees/app/thing"
+
+	run spinoff iain/thing other <<<"the brief"
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"iain/thing is checked out already"* ]]
+	not_logged "^send"
+	[ ! -e "$HOME/Code/worktrees/app/other" ]
+}
+
+@test "spinoff says so when Rex can't give the worktree a tab" {
+	cd "$REPO"
+	export REX_REFUSE="window new"
+
+	run spinoff iain/thing thing <<<"the brief"
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"created $HOME/Code/worktrees/app/thing, but its Claude session did not start"* ]]
+	not_logged "^send"
+}
+
 @test "spinoff refuses outside Rex, before making a worktree" {
 	unset REX_BLOCK
 	cd "$REPO"

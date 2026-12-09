@@ -20,6 +20,13 @@ if [ -z "${REX_BLOCK:-}" ]; then
 fi
 
 repo_root=$(git rev-parse --show-toplevel)
+
+# Its tab runs something already, which the prompt would be typed into.
+if grep -qxF "branch refs/heads/$branch" < <(git worktree list --porcelain); then
+	echo "spinoff: $branch is checked out already, pick a new branch" >&2
+	exit 1
+fi
+
 for file in "$@"; do
 	if [ ! -f "$repo_root/$file" ]; then
 		echo "spinoff: $repo_root/$file does not exist" >&2
@@ -44,6 +51,10 @@ cat >"$brief"
 # Typed into the tab's shell rather than run as the tab's program, so the
 # shell is still there when Claude exits.
 terminal=$(rex-worktree open --no-focus "$worktree")
+if [ -z "$terminal" ]; then
+	echo "spinoff: created $worktree, but its Claude session did not start: it has no tab in Rex" >&2
+	exit 1
+fi
 rex send -b "$terminal" "claude 'Read $brief: it is your brief for this task.'"
 rex send-key -b "$terminal" enter
 
