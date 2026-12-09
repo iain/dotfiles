@@ -3,6 +3,7 @@ add_newline = false
 format = """
 $username\
 $hostname\
+${custom.rex_remote}\
 $localip\
 $shlvl\
 $directory\
@@ -62,3 +63,12 @@ detect_env_vars = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "SUDO_USER"]
 style = "fg:black bg:#F9AD26"
 format = '[@$hostname ]($style) '
 
+# A Rex app on another machine is invisible to the SSH vars: panes are
+# children of the Rex server. rex-remote-viewer finds it among the clients
+# viewing this pane's session.
+[custom.rex_remote]
+shell = ["sh"]
+when = '[ -n "$REX_BLOCK" ] && [ -z "$SSH_CONNECTION" ] && [ -z "$SUDO_USER" ] && rex-remote-viewer'
+command = 'echo "$USER@$(hostname -s)"'
+style = "fg:black bg:#F9AD26"
+format = '[$output ]($style) '

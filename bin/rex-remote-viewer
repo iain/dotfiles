@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Usage: rex-remote-viewer
+#
+# Succeeds when a Rex app on another machine shows this pane's session, for
+# the prompt's user@host badge. Rex panes are children of its server, which
+# never sees the SSH vars, so the remote app is only visible as a client: one
+# connected over the network, or one that reaches this server's socket
+# through sshd.
+set -uo pipefail
+
+apps=$(rex client ls -s "$REX_BLOCK" --json --autostart=false |
+	jq -r '.clients[] | select(.info.kind == "app") | .principal |
+		if .transport == "unix" then .pid else "network" end')
+
+for app in $apps; do
+	if [ "$app" = "network" ]; then
+		exit 0
+	elif [[ $(ps -o command= -p "$app") == sshd* ]]; then
+		exit 0
+	fi
+done
+exit 1
