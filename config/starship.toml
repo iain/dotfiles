@@ -52,7 +52,7 @@ behind = '↓'
 [username]
 style_user = "fg:black bg:#F9AD26"
 style_root = "fg:black bg:red"
-format = '[ $user]($style)'
+format = '[$user]($style)'
 
 [hostname]
 # Not ssh_only: also show under sudo (SUDO_USER) so root sees user@host too.
