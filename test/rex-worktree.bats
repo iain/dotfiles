@@ -214,7 +214,7 @@ JSON
 	grep -qxF "new app/vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
 }
 
-# worktrunk runs the same hooks from a terminal outside Rex, such as herdr.
+# worktrunk runs the same hooks from a terminal outside Rex.
 @test "rex-worktree does nothing outside Rex" {
 	unset REX_BLOCK
 

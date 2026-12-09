@@ -3,7 +3,6 @@ add_newline = false
 format = """
 $username\
 $hostname\
-${custom.herdr_remote}\
 $localip\
 $shlvl\
 $directory\
@@ -63,14 +62,3 @@ detect_env_vars = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "SUDO_USER"]
 style = "fg:black bg:#F9AD26"
 format = '[@$hostname ]($style) '
 
-# herdr panes are children of its daemonized server, which never sees the SSH
-# vars, so a `herdr --remote` attach is only visible as the bridge process sshd
-# starts. The pattern must start at the program name: the local ssh client that
-# herdr runs to reach a remote also carries `herdr remote-client-bridge`, as
-# the remote command in its arguments.
-[custom.herdr_remote]
-shell = ["sh"]
-when = '[ -n "$HERDR_ENV" ] && [ -z "$SSH_CONNECTION" ] && [ -z "$SUDO_USER" ] && pgrep -qf "^[^ ]*herdr remote-client-bridge"'
-command = 'echo "$USER@$(hostname -s)"'
-style = "fg:black bg:#F9AD26"
-format = '[ $output ]($style) '
