@@ -180,6 +180,10 @@ run = '"$HOME/.local/bin/dotfiles-setup" signing'
 description = "Run the tests of the scripts in bin/ and install.sh"
 run = "bats test"
 
+[tasks.lint]
+description = "Run the pre-commit linters (hk.pkl) on every file"
+run = "hk check --all"
+
 [tasks.restart-pitchfork]
 description = "Restart the pitchfork supervisor LaunchAgent, e.g. after upgrading pitchfork"
 alias = "pfr"

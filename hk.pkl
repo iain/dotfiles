@@ -1,0 +1,32 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+// The pre-commit hook runs through the global `hook.hk-pre-commit` in
+// config/git/config, so this file is all a repo needs. `mise run lint` and CI
+// run the same steps on every file with `hk check --all`.
+
+local linters = new Mapping<String, Step> {
+  // Picks scripts by shebang as well as by .sh/.bash, so bin/ is covered.
+  ["shellcheck"] = Builtins.shellcheck
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ...linters
+    }
+  }
+  ["check"] {
+    steps {
+      ...linters
+    }
+  }
+  ["fix"] {
+    fix = true
+    steps {
+      ...linters
+    }
+  }
+}
