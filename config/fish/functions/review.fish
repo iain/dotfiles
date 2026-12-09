@@ -20,9 +20,14 @@ function review --description 'Review a GitHub PR with tuicr in its own worktree
     set reviewed_before 1
   end
 
-  set -l path (worktree pr --focus $pr | tail -n 1); or return 1
+  set -l printed (worktree pr --focus $pr); or return 1
+  set -l path $printed[-1]
   if test $reviewed_before -eq 0
-    set -l terminal (rex-worktree open --no-focus $path); or return 1
+    set -l terminal (rex-worktree open --no-focus $path)
+    if test -z "$terminal"
+      echo "review: $path has no tab in Rex to run tuicr in" >&2
+      return 1
+    end
     rex send -b $terminal "tuicr pr $pr"
     rex send-key -b $terminal enter
   end
