@@ -91,7 +91,7 @@ promote() {
 	repo_session=$(session_labelled "$(basename "$main")")
 	tab=$(tab_labelled "$repo_session" "$label")
 
-	created=$(rex new "$own_label" --cwd "$path" --json)
+	created=$(rex new "$own_label" --window "$label" --cwd "$path" --json)
 	session=$(jq -er .session_id <<<"$created")
 	initial=$(jq -er '.initial_windows[0].window_id' <<<"$created")
 	if [ -n "$tab" ]; then
@@ -115,9 +115,9 @@ place_of() {
 
 	if [ "$path" = "$main" ]; then
 		session=$(session_for "$main")
-		tab=$(first_tab "$session")
+		tab=$(own_tab "$session" "$label")
 	elif [ -n "$session" ]; then
-		tab=$(first_tab "$session")
+		tab=$(own_tab "$session" "$label")
 	else
 		session=$(session_for "$main")
 		tab=$(tab_labelled "$session" "$label")
@@ -128,8 +128,12 @@ place_of() {
 	echo "$session $tab"
 }
 
-first_tab() {
-	rex window ls -s "$1" --json | jq -er 'first(.windows[] | "\(.window_id) \(.focused_block_id)")'
+# In a session of the checkout's own: the tab named after it, which another
+# tab can come before, or else the first.
+own_tab() {
+	rex window ls -s "$1" --json | jq -er --arg label "$2" '
+		[.windows[] | "\(.window_id) \(.focused_block_id)"] as $all
+		| first(.windows[] | select(.label == $label) | "\(.window_id) \(.focused_block_id)") // $all[0]'
 }
 
 # Prints the tab's window ID and its focused terminal's ID.
@@ -142,7 +146,7 @@ session_for() {
 	local session
 	session=$(session_labelled "$(basename "$1")")
 	if [ -z "$session" ]; then
-		session=$(rex new "$(basename "$1")" --cwd "$1" --json | jq -er .session_id)
+		session=$(rex new "$(basename "$1")" --window "$(basename "$1")" --cwd "$1" --json | jq -er .session_id)
 	fi
 	echo "$session"
 }

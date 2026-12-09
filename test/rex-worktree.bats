@@ -29,8 +29,19 @@ setup() {
 	run rex-worktree open "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new app --cwd $REPO --json" "$REX_LOG"
+	grep -qxF "new app --window app --cwd $REPO --json" "$REX_LOG"
 	grep -qxF "window new -s session:app-new vraagbaak --cwd $WORKTREE --focus=false --json" "$REX_LOG"
+}
+
+# Its first tab can be a worktree's, once the original was closed.
+@test "open of the main checkout finds the tab named after it" {
+	rex_sessions Onboarding app
+	rex_windows vraagbaak app
+
+	run rex-worktree open "$REPO"
+
+	[ "$status" -eq 0 ]
+	[ "$(last_line)" = "block:app" ]
 }
 
 @test "open finds the tab the worktree already has" {
@@ -95,7 +106,7 @@ JSON
 	run rex-worktree open "$REPO"
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new app --cwd $REPO --json" "$REX_LOG"
+	grep -qxF "new app --window app --cwd $REPO --json" "$REX_LOG"
 	not_logged "^window new"
 	[ "$(last_line)" = "block:shell" ]
 }
@@ -160,7 +171,7 @@ JSON
 	run rex-worktree promote "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new app/vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
+	grep -qxF "new app/vraagbaak --window vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
 	grep -qxF "window move -s session:app window:vraagbaak --to session:app/vraagbaak" "$REX_LOG"
 	grep -qxF "window close -s session:app/vraagbaak window:initial" "$REX_LOG"
 }
@@ -173,7 +184,7 @@ JSON
 	run rex-worktree promote "$WORKTREE"
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new app/vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
+	grep -qxF "new app/vraagbaak --window vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
 	not_logged "^window move"
 	not_logged "^window close"
 }
@@ -211,7 +222,7 @@ JSON
 	run rex-worktree promote
 
 	[ "$status" -eq 0 ]
-	grep -qxF "new app/vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
+	grep -qxF "new app/vraagbaak --window vraagbaak --cwd $WORKTREE --json" "$REX_LOG"
 }
 
 # worktrunk runs the same hooks from a terminal outside Rex.
