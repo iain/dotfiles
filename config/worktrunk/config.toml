@@ -28,3 +28,6 @@ rex = "rex-worktree close '{{ worktree_path }}' '{{ primary_worktree_path }}'"
 [aliases]
 # Moves the current worktree's tab into a session of its own.
 session = "rex-worktree promote '{{ worktree_path }}'"
+# Between tickets: catches up with the default branch, detached (it's checked
+# out in the main worktree), and restarts the daemons on the new config.
+fresh = "git fetch origin && git switch --detach 'origin/{{ default_branch }}' && mise daemons restart"
