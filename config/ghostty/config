@@ -17,10 +17,9 @@ link-url = true
 
 # window
 maximize = true
-window-save-state = never
+window-save-state = always
 window-inherit-working-directory = true
 quit-after-last-window-closed = true
-macos-titlebar-style = hidden
 
 # macos
 macos-option-as-alt = true

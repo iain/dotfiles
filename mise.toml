@@ -75,7 +75,6 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew:starship"        = "latest"   # cross-shell prompt
 "brew:direnv"          = "latest"   # per-directory environment variables
 "brew:tmux"            = "latest"   # terminal multiplexer
-"brew:herdr"           = "latest"   # agent-aware terminal multiplexer
 "brew:worktrunk"       = "latest"   # git worktrees addressed by branch (wt)
 "brew:screen"          = "latest"   # macOS ships 4.00.03 (2006), which mangles truecolor
 "brew:zoxide"          = "latest"   # smarter cd with frecency
@@ -344,21 +343,6 @@ value = 1
 domain = "com.apple.symbolichotkeys"
 key = "AppleSymbolicHotKeys"
 path = ["64", "enabled"]
-value = false
-
-# Free up ⌃⌥Space: disable the input source switching
-# shortcuts, 60 (⌃Space, previous source) and 61 (⌃⌥Space, next source), which
-# macOS only applies once a machine has a second input source.
-[[bootstrap.settings.macos.defaults_entries]]
-domain = "com.apple.symbolichotkeys"
-key = "AppleSymbolicHotKeys"
-path = ["60", "enabled"]
-value = false
-
-[[bootstrap.settings.macos.defaults_entries]]
-domain = "com.apple.symbolichotkeys"
-key = "AppleSymbolicHotKeys"
-path = ["61", "enabled"]
 value = false
 
 # macshot takes over the screenshot shortcuts: ⌘⇧3 captures the screen, ⌘⇧4
