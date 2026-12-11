@@ -15,7 +15,7 @@ mise trust
 mise bootstrap -n      # preview — changes nothing
 mise bootstrap         # apply
 mise bootstrap status  # show drift from the declared state
-mise doctor project    # check drift, Claude setup, GitHub login, commit signing, pitchfork, FileVault, Gatekeeper and SIP
+mise doctor project    # check drift, Claude setup, GitHub login, commit signing, pitchfork, the Rex server and its Full Disk Access, FileVault, Gatekeeper and SIP
 mise run upgrade [-n]  # upgrade everything, clean up, update plugins, list macOS updates
 ```
 

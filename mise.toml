@@ -256,6 +256,11 @@ description = "The Rex server is the one the LaunchAgent runs"
 run = '[ "$(rex whoami --json --autostart=false | jq .pid)" = "$(launchctl print "gui/$(id -u)/dev.mise.rex-server" | awk "/^\tpid = /{print \$3}")" ]'
 hint = "Stop the other server with `rex server stop`, from outside Rex: it ends what runs in its terminals"
 
+[doctor.checks.rex-full-disk-access]
+description = "Rex terminals have Full Disk Access"
+run = '[ "$(rex api call server.apple.privacy_status --autostart=false | jq -r ".services[] | select(.service == \"full_disk_access\") | .status")" = granted ]'
+hint = "Grant Full Disk Access to the app at `responsible_path` in `rex api call server.apple.privacy_status`, in System Settings › Privacy & Security"
+
 # The same checks as zvasva/mac-setup's: the include only carries [bootstrap].
 [doctor.checks.filevault]
 description = "FileVault encrypts the disk"
