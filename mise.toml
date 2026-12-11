@@ -444,9 +444,13 @@ keep_alive_on_failure = true
 #    use, so while another server holds it this one exits and launchd retries,
 #    taking over once that one stops. Always restarted, since Rex can't run as
 #    a macOS service itself (`rex server install` is Linux and Windows only).
-#    The cask's `rex` links to this binary in the app.
+#    It runs the server the Rex app installs and starts, not the helper inside
+#    Rex.app: macOS gives Full Disk Access and other privacy permissions to the
+#    app it holds responsible for the server, and the helper's `.rex` bundle
+#    isn't the `Rex Server.app` those permissions were granted to. The app
+#    installs that copy on its first launch, so until then launchd retries.
 [bootstrap.macos.launchd.agents.rex-server]
-program = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+program = "~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
 args = ["server", "run", "--log-max-size", "50MiB"]
 environment = { PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
 working_directory = "~"
