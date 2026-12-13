@@ -123,6 +123,7 @@ config/
   fish/config.fish    — shell: PATH, aliases, abbreviations
   git/                — git config, global ignore, diff attributes, allowed signers
   ghostty/config      — terminal appearance and keybinds
+  rex/init.lua        — Rex key bindings and config
   worktrunk/config.toml — wt: worktree layout, hooks that give each worktree a Rex tab
   mise/config.toml    — global mise settings, XDG + tool storage env vars, pinned tools (languages, jdx's CLIs, kubectl, uv, yq)
   sol/scripts/        — Sol launcher commands (caffeinate, Docker, test data, …)

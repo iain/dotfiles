@@ -1,0 +1,1 @@
+-- Rex runs on its default key bindings. Add changes here with rex.bind.
