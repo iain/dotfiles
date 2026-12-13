@@ -141,7 +141,6 @@ bin/
   worktree            — creates, opens and removes git worktrees as Rex tabs
   git-cleanup         — removes review worktrees once their PR is merged or closed
   rex-worktree        — gives a worktree its Rex tab or session (wt's hooks)
-  claude-private      — runs Claude on a second account, with its own login and memory
   caffeine, colima-notify — keep the Mac awake; start or stop Colima, for Sol
   bsn, iban           — Dutch test data
 claude/
@@ -189,7 +188,7 @@ In order, it:
 
 1. Upgrades **mise** itself, then the **bootstrap packages**, everything else **Homebrew** manages (Homebrew itself, formulae a project installed, casks from before the bootstrap), the **mise tools** and the **uv tools**.
 2. Removes what's no longer used: tool versions no config asks for (`mise prune`), and old Homebrew versions and downloads (`brew cleanup`).
-3. Re-runs the **Claude setup**, so the tracked settings reach both profiles, then updates the **Claude plugins** of both profiles (restart Claude to load them) and the **vim plugins**.
+3. Re-runs the **Claude setup**, so the tracked settings arrive, then updates the **Claude plugins** (restart Claude to load them) and the **vim plugins**.
 4. Relinks any Homebrew formula a failed upgrade left unlinked, which once took `gh` off `PATH`.
 5. Lists pending **macOS updates**. It doesn't install them, as they can need a restart: use System Settings or `softwareupdate --install`.
 

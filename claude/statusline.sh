@@ -226,11 +226,6 @@ fi
 location=$location_root$worktree_label$location_tail
 
 add "$cyan" "$host"
-# claude-private and the like run on another account, under ~/.claude-<profile>.
-if [ -n "$CLAUDE_CONFIG_DIR" ]; then
-	profile=${CLAUDE_CONFIG_DIR##*/}
-	add "$bold$yellow" "${profile#.claude-}"
-fi
 location_index=-1
 if [ -n "$location" ]; then
 	location_index=${#texts[@]}

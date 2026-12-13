@@ -120,7 +120,7 @@ json_key() {
 	ruby -rjson -e 'puts JSON.generate(JSON.parse(File.read(ARGV[0]))[ARGV[1]])' "$1" "$2"
 }
 
-@test "claude sets the tracked settings in each profile, keeping what Claude wrote there" {
+@test "claude sets the tracked settings, keeping what Claude wrote there" {
 	stub_upgrade_tools
 	echo '{"model": "opus", "env": {"SHARED": "1"}}' >"$REPO/claude/settings.json"
 	mkdir -p "$HOME/.claude"
@@ -131,7 +131,6 @@ json_key() {
 	[ "$(json_key "$HOME/.claude/settings.json" model)" = '"opus"' ]
 	[ "$(json_key "$HOME/.claude/settings.json" theme)" = '"dark"' ]
 	[ "$(json_key "$HOME/.claude/settings.json" env)" = '{"LOCAL":"1","SHARED":"1"}' ]
-	[ "$(json_key "$HOME/.claude-private/settings.json" model)" = '"opus"' ]
 }
 
 @test "claude replaces a profile's link to the tracked settings with its own file" {
@@ -189,14 +188,13 @@ STUB
 	[[ "$output" == *"~/.claude/hooks/gone.sh"* ]]
 }
 
-@test "check-claude fails and names a plugin a profile is missing" {
+@test "check-claude fails and names a plugin that is missing" {
 	stub_upgrade_tools
-	printf '#!/bin/sh\n[ -z "$CLAUDE_CONFIG_DIR" ] && echo "  ❯ one@market"\ntrue\n' >"$BATS_TEST_TMPDIR/stubs/claude"
+	printf '#!/bin/sh\ntrue\n' >"$BATS_TEST_TMPDIR/stubs/claude"
 
 	run -1 "$REPO/bin/dotfiles-setup" check-claude
 
-	[[ "$output" == *"one@market is not installed in $HOME/.claude-private"* ]]
-	[[ "$output" != *"one@market is not installed in $HOME/.claude "* ]]
+	[[ "$output" == *"one@market is not installed in $HOME/.claude"* ]]
 }
 
 @test "check-claude passes when scripts and plugins are in place" {
@@ -205,27 +203,23 @@ STUB
 	mkdir -p "$HOME/.claude/hooks"
 	touch "$HOME/.claude/hooks/here.sh"
 	echo '{"enabledPlugins": {"one@market": true}, "statusLine": {"command": "bash ~/.claude/hooks/here.sh"}}' >"$REPO/claude/settings.json"
-	mkdir -p "$HOME/.claude-private"
 	cp "$REPO/claude/settings.json" "$HOME/.claude/"
-	cp "$REPO/claude/settings.json" "$HOME/.claude-private/"
 
 	run -0 "$REPO/bin/dotfiles-setup" check-claude
 
 	[[ "$output" == *"claude OK"* ]]
 }
 
-@test "check-claude fails and names a tracked setting a profile changed" {
+@test "check-claude fails and names a tracked setting that was changed" {
 	stub_upgrade_tools
 	printf '#!/bin/sh\necho "  ❯ one@market"\n' >"$BATS_TEST_TMPDIR/stubs/claude"
 	echo '{"model": "opus", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$REPO/claude/settings.json"
-	mkdir -p "$HOME/.claude" "$HOME/.claude-private"
-	echo '{"model": "opus", "theme": "dark", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$HOME/.claude/settings.json"
-	echo '{"model": "sonnet", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$HOME/.claude-private/settings.json"
+	mkdir -p "$HOME/.claude"
+	echo '{"model": "sonnet", "theme": "dark", "hooks": ["bash ~/.claude/hooks/other.sh"]}' >"$HOME/.claude/settings.json"
 
 	run -1 "$REPO/bin/dotfiles-setup" check-claude
 
-	[[ "$output" == *"$HOME/.claude-private/settings.json differs from claude/settings.json in: model"* ]]
-	[[ "$output" != *"$HOME/.claude/settings.json differs"* ]]
+	[[ "$output" == *"$HOME/.claude/settings.json differs from claude/settings.json in: model"* ]]
 }
 
 @test "check-claude fails when Claude Code isn't installed" {
@@ -237,15 +231,13 @@ STUB
 	[[ "$output" == *"Claude Code is not installed"* ]]
 }
 
-@test "upgrade updates the marketplaces and enabled plugins of each Claude profile" {
+@test "upgrade updates the marketplaces and enabled plugins of Claude" {
 	stub_upgrade_tools
 
 	run -0 "$REPO/bin/dotfiles-setup" upgrade
 
 	grep -qx 'default claude plugin marketplace update' "$CALLS"
 	grep -qx 'default claude plugin update one@market' "$CALLS"
-	grep -qx "$HOME/.claude-private claude plugin marketplace update" "$CALLS"
-	grep -qx "$HOME/.claude-private claude plugin update one@market" "$CALLS"
 	! grep -q 'off@market' "$CALLS"
 }
 

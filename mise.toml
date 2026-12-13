@@ -37,7 +37,6 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=fb9
 [dotfiles]
 "~/.config"    = { source = "config", mode = "symlink-each", exclude = ["config.local.example"] }  # config/  → ~/.config/
 "~/.claude"    = { source = "claude", mode = "symlink-each", exclude = ["settings.json"] }  # claude/  → ~/.claude/
-"~/.claude-private" = { source = "claude", mode = "symlink-each", exclude = ["settings.json"] }  # the claude-private profile
 "~/.local/bin" = { source = "bin",    mode = "symlink-each" }  # bin/     → ~/.local/bin/
 # Spectral themes are generated in the spectral repo, cloned above. Ghostty's
 # directory also holds the install script these links replace.

@@ -30,8 +30,7 @@ CLAUDE_DEST = HOME / ".claude"
 # The default profile runs with the variable unset: when it's set, even to
 # ~/.claude, Claude keeps .claude.json inside that dir instead of in $HOME.
 CLAUDE_PROFILES = {
-  CLAUDE_DEST              => nil,
-  HOME / ".claude-private" => (HOME / ".claude-private").to_s
+  CLAUDE_DEST => nil
 }.freeze
 
 def ask(question, default = nil)
