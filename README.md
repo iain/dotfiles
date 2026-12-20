@@ -96,10 +96,12 @@ Keys:
 - **`~/.ssh/id_rsa`**, only for GitHub (named in the shared config, as a new Mac's bootstrap clones over SSH before there's a `config.local`) and servers that can't take the hybrid yet, named per host in `config.local`. GitHub publishes it.
 - **No plain Ed25519 key**: the [December 2026 NSA advisory](https://words.filippo.io/nsa-advisory/) leaves 256-bit curves out.
 
-OpenSSH 10.5 supports the hybrid key but leaves it out of its defaults. The shared config enables it for `ssh`; for `sshd`, the bootstrap installs `/etc/ssh/sshd_config.d/050-mldsa.conf` on every Mac. A server that isn't bootstrapped from here needs that line itself:
+OpenSSH 10.5 supports the hybrid key but leaves it out of its defaults. The shared config enables it for `ssh`; for `sshd`, the bootstrap installs `/etc/ssh/sshd_config.d/050-mldsa.conf` on every Mac. Keep the wildcard: OpenSSH 10.6 dropped the name's `@openssh.com` suffix, and its `sshd` refuses every connection if the config has the old name. Keys made with 10.5 must be regenerated for 10.6, and the two versions don't accept each other's.
+
+A server that isn't bootstrapped from here needs that line itself:
 
 ```bash
-echo 'PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519@openssh.com' | sudo tee /etc/ssh/sshd_config.d/050-mldsa.conf
+echo 'PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519*' | sudo tee /etc/ssh/sshd_config.d/050-mldsa.conf
 sudo sshd -t
 ```
 

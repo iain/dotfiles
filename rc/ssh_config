@@ -25,7 +25,9 @@ Host *
   IdentityFile ~/.ssh/id_mldsa44_ed25519
   # OpenSSH 10.5 supports the hybrid key but leaves it out of the defaults,
   # whatever ssh_config(5) says; servers need the same line in sshd_config.
-  PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519@openssh.com
+  # The wildcard is for 10.6, which dropped the name's @openssh.com suffix and
+  # rejects the whole config over the old name.
+  PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519*
   # One connection per host, reused by every session and git command for 10 minutes.
   # A new -L or -R needs `ssh -O exit <host>` first, or -o ControlPath=none.
   ControlMaster auto
