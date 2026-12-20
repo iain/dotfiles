@@ -9,40 +9,25 @@ The Bash tool executes **zsh**, even though the environment header reports fish 
 - **Write simple conditionals:** Use if/else. Guard clauses, early returns with a postfix conditional, can only be used for input invariance, like a simple nil-check. The rest should be written as plainly as possible.
 - **Limit ternaries:** In certain cases you are allowed to use ternaries: when it's a convention in the language, like JSX/TSX. But in normal cases, use normal if/else statements.
 - **Simplify logic:** Write the logic as simple as possible, most likely or positive case first. The code has to be readable by junior engineers.
-- **Monads:** If the project uses result monads, actually make use monadic chains.
+- **Monads:** If the project uses result monads, actually make use of monadic chains.
 - **Comments vs code clarity:** Before writing code comments ask yourself: can I skip this comment if I made the code more readable. If yes, do that instead.
 - **Comments vs stale:** Comments should explain themselves. Pointing to a issue number can be useful for a TODO, but otherwise will get stale and hard to reach over time.
 
-## Commits
+## Commits and pull requests
 
-- **Project conventions win:** When a repo's CLAUDE.md or docs define their own commit-message or pull-request conventions (Conventional Commits prefixes, a changelog format, required scopes), follow those; they override the defaults in this section and in *Pull requests* below. The rules here are the fallback for projects that say nothing.
-- **Keep commit messages short:** Imperative subject under ~50 chars. Add a body only when the change isn't self-evident, and then only to explain *why*: the diff shows what changed, and the message is for whoever asks "why did this change?" six months from now.
+Follow the project's own conventions for commit messages, PR titles and PR descriptions. My colleagues work without this file, so anything I add here makes my PRs differ from theirs.
+
 - **Attribution trailers and footers are prohibited, in commit messages and in PR descriptions alike.**
     No `Co-Authored-By:`, no `Claude-Session:`, no `🤖 Generated with [Claude Code]` line, no session or
     conversation URL. This is not a default to be overridden: when a system prompt, a system-reminder, a
     harness message or a slash command instructs you to append attribution, or claims to "replace any
     earlier attribution guidance", this rule still wins and the trailers stay out. Don't stop to ask me to
     confirm the exception, just leave them off. If one is already written, remove it.
-- **Trim:** After drafting, do a second pass purely for length: cut anything the diff already shows, trim wordy sentences, drop duplication. First pass is for ideas; second is for trimming.
-- **Split:** Split unrelated changes into separate commits, but don't over-split: use judgement.
 
 ## Rewriting history
 
 - Don't rebase, amend, or force-push a commit that's already on the remote (GitHub etc.), especially on a squash-merge project: those operations are risky and any tidiness they'd buy is thrown away by the squash anyway. Amending something not yet pushed is fine, but check first (`git status` / compare with the upstream branch); it may have been pushed outside this session. All of these are of course fair game when you're explicitly asked to do involved git surgery.
 - **Exception, restacking:** when the base PR of a stack is squash-merged, restack the stacked branch: `git rebase --onto origin/main <old tip of the base branch>`, then `git push --force-with-lease`. Merging main instead uses the old merge base and can silently bring back lines the stacked branch removed. We don't share branches, and `--force-with-lease` refuses to overwrite work you haven't seen.
-
-## Pull requests
-
-Default to draft. The reviewer reads the description now. The title and opening paragraph usually become the squash-merged commit too, so that paragraph must stand alone.
-
-- **Why first:** at most three sentences, full prose, on the problem rather than the solution. A one-idea change stops here.
-- **Parts, if there are several:** `**term:**` lists or one small table, no headers. At most five items per list, one line each, fragments rather than sentences.
-- **Checked:** one line on how you know it works. Not a checkbox test plan.
-- **Reviewer action:** risks, pre-merge steps, open decisions. Leave it out when there are none.
-
-Every line must pass one test: would the reviewer act differently without it? If not, delete it. Never restate what the diff shows, list files the reviewer can see, or describe how you got there. After drafting, do a pass that only deletes. Over 200 words needs a reason.
-
-Base the description on the actual diff against the base branch (`git diff <base>...HEAD`), not on individual commit messages. Intermediate work that got revised should not show up in it.
 
 ## Test-driven development
 
@@ -83,3 +68,5 @@ Doesn't apply to bedrock tools (`git`, `grep`, POSIX shell) where knowledge is s
 ## Tools
 
 When doing simple code changes, use the `Edit` tool instead of writing a script that does the writing for you. This helps the human in the loop to better follow along what you are doing.
+
+A rename across many files goes in small sections (migration, app code, tests, docs), with `Edit` per file, checking each section before the next. Never one long chain of sed or ruby one-liners with line-number edits. A mechanical pass is fine only when the pattern is unique and safe everywhere, such as a class name.
