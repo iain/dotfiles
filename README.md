@@ -148,7 +148,7 @@ bin/
 claude/
   CLAUDE.md           — global instructions for Claude in every project
   settings.json       — enabled plugins + marketplaces, hooks, permissions
-  hooks/ skills/      — session hooks (machine context, worktrees), /spinoff
+  hooks/ skills/      — session hooks (machine context, worktrees), /spinoff, /pr-ready
 test/                 — bats tests for bin/ and install.sh: `mise run test`
 system/               — root-owned files copied (not symlinked) by mise bootstrap
   etc/pam.d/sudo_local                                — Touch ID for sudo
