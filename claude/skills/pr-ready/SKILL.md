@@ -63,7 +63,9 @@ Triage and fix once more if needed, then stop. At most one more round: anything 
 
 ## 7. Verify
 
-Run the repo's full local check, including e2e when it has one. Fix failures and rerun. Don't call a failure flaky or unrelated without evidence, such as the same failure on the base branch.
+Run only the tests and checks that cover what this PR changes: the specs for the changed code and for what depends on it, plus linters and type checks, limited to the changed files where the tool allows it. Run an e2e test only when it covers the changed flow and the repo can run it on its own. Leave the full suite to CI, even when the repo's instructions describe a command for it: it can be too heavy for a laptop.
+
+Fix failures and rerun. Don't call a failure flaky or unrelated without evidence, such as the same failure on the base branch.
 
 Then draft the PR title and description from the final diff against the base, following the repo's and user's rules. Keep the parts of the current description that are still true, and claim only checks that ran.
 
@@ -73,9 +75,13 @@ Running this skill is the user's approval to push the branch, update the PR's ti
 
 1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
 2. Push, and update the title and description if they changed.
-3. Wait for the PR's CI in the background. When it passes, mark the PR ready. When it fails because of this PR, fix it, run the local check again and push; after two failed attempts, stop and report.
+3. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
+4. Wait in the background for the checks that run on a draft. When they pass, or when none run, mark the PR ready.
+5. If marking it ready starts more checks, wait for those too. The work isn't done until they pass.
 
-Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a check failed or couldn't run.
+When CI fails because of this PR, fix it, rerun the affected tests and push. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+
+Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a local check or a CI check that runs on drafts failed or couldn't run. CI that skips drafts is no reason to leave it a draft.
 
 ## 9. Summary
 
@@ -87,6 +93,6 @@ Always end with this, once the PR is ready or you've stopped. Keep it short:
 - **Still open:** known gaps this PR leaves
 - **Spin off:** one line per proposed PR, most harmful first, with how it goes wrong. Mark any that touch code this PR changes: those wait until it is merged, since a spinoff starts from the default branch
 - **Your call:** the **Ask** items
-- **Checks:** what ran and the result, and anything that was skipped
+- **Checks:** what ran locally, what CI ran, the results, and anything neither of them covered
 
 When there are spin-offs, end by asking which to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead.
