@@ -69,6 +69,10 @@ Fix failures and rerun. Don't call a failure flaky or unrelated without evidence
 
 Then draft the PR title and description from the final diff against the base, following the repo's and user's rules. Keep the parts of the current description that are still true, and claim only checks that ran.
 
+- Describe the change as it is now, not how it got there: no review rounds, rejected findings or CI fixes. Do mention known gaps a reviewer should know about.
+- Keep what people added by hand, such as issue links, screenshots and ticked checkboxes.
+- Don't post comments, resolve review threads, or change reviewers and labels, unless the repo's instructions ask for it.
+
 ## 8. Publish
 
 Running this skill is the user's approval to push the branch, update the PR's title and description, and mark it ready. Don't ask again.
@@ -76,18 +80,18 @@ Running this skill is the user's approval to push the branch, update the PR's ti
 1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
 2. Push, and update the title and description if they changed.
 3. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
-4. Wait in the background for the checks that run on a draft. When they pass, or when none run, mark the PR ready.
-5. If marking it ready starts more checks, wait for those too. The work isn't done until they pass.
+4. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime. When they pass, or when none run, mark the PR ready.
+5. If marking it ready starts more checks, wait for those too, again in the background. Show the summary now if you haven't yet. The work isn't done until they pass.
 
-When CI fails because of this PR, fix it, rerun the affected tests and push. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+When CI fails because of this PR, fix it, rerun the affected tests and push. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
 
 Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a local check or a CI check that runs on drafts failed or couldn't run. CI that skips drafts is no reason to leave it a draft.
 
 ## 9. Summary
 
-Always end with this, once the PR is ready or you've stopped. Keep it short:
+CI can take a while, so show this as soon as the branch is pushed and you're waiting, not when CI is done. If you stop before that, show it then. Keep it short:
 
-- **Status:** ready for review, or still a draft and why, with the PR link
+- **Status:** waiting for CI, ready for review, or still a draft and why, with the PR link
 - **Fixed:** one line per root cause
 - **Rejected:** one line each, with the reason
 - **Still open:** known gaps this PR leaves
@@ -95,4 +99,9 @@ Always end with this, once the PR is ready or you've stopped. Keep it short:
 - **Your call:** the **Ask** items
 - **Checks:** what ran locally, what CI ran, the results, and anything neither of them covered
 
-When there are spin-offs, end by asking which to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead.
+When CI is done, follow up:
+
+- **It passed without changes:** one or two lines with the final status and the PR link. Don't repeat the summary.
+- **It failed and you fixed something, or you stopped:** show the summary again, updated, starting with what failed in CI, the cause and what you changed. While CI runs again after a fix, one line on what failed and what you pushed is enough.
+
+When there are spin-offs, end the first summary by asking which to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead.
