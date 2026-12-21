@@ -13,7 +13,7 @@ The review level is the argument if one is given (`low`, `medium`, `high`, `xhig
 
 The repo's own instructions (`CLAUDE.md`, docs) decide the check commands, commit style, test approach and PR description format. This skill only decides the order of work.
 
-Nothing leaves this machine until the user approves it in step 8: no pushes, PR edits or comments before then.
+Keep everything local until step 8: no pushes, PR edits or comments before the work is reviewed and verified.
 
 ## 1. Preflight
 
@@ -34,7 +34,7 @@ Collect findings from all of these without editing any files until every one has
 - `security-review`.
 - **For a UI change:** `impeccable:impeccable` with args `critique <changed surface>`, and again with `audit <changed surface>`. Look at the running app at phone and desktop width, and exercise the changed flow. Limit findings to what this PR changes.
 
-A review may run in the background. Wait for its result. If one fails or can't run, say so in the report rather than counting it as clean.
+A review may run in the background. Wait for its result. If one fails or can't run, say so in the summary rather than counting it as clean.
 
 ## 4. Triage
 
@@ -49,7 +49,7 @@ Merge everything into one list, joining findings that share a cause. Check each 
 
 Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise spin it off, grouping those that share a cause. A pre-existing nit, or one without a concrete failure, is a reject.
 
-Show the list with its decisions, then carry on. Hold the **Ask** items for the final report unless other fixes depend on the answer; in that case ask now.
+Show the list with its decisions, then carry on. Hold the **Ask** items for the summary unless other fixes depend on the answer; in that case ask now.
 
 ## 5. Fix
 
@@ -59,7 +59,7 @@ Work by root cause, not by finding. For a behaviour bug, first write a test that
 
 If step 5 changed code, invoke `code-review` with args `<level> <reviewed>..HEAD`: only the fixes, without nits. If the fixes touched something security-sensitive, look at that again too. For UI fixes, look at the result in the app.
 
-Triage and fix once more if needed, then stop. At most one more round: anything still open goes in the report.
+Triage and fix once more if needed, then stop. At most one more round: anything still open goes in the summary.
 
 ## 7. Verify
 
@@ -67,15 +67,26 @@ Run the repo's full local check, including e2e when it has one. Fix failures and
 
 Then draft the PR title and description from the final diff against the base, following the repo's and user's rules. Keep the parts of the current description that are still true, and claim only checks that ran.
 
-## 8. Report and ask
+## 8. Publish
 
-Keep it short:
+Running this skill is the user's approval to push the branch, update the PR's title and description, and mark it ready. Don't ask again.
 
+1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
+2. Push, and update the title and description if they changed.
+3. Wait for the PR's CI in the background. When it passes, mark the PR ready. When it fails because of this PR, fix it, run the local check again and push; after two failed attempts, stop and report.
+
+Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a check failed or couldn't run.
+
+## 9. Summary
+
+Always end with this, once the PR is ready or you've stopped. Keep it short:
+
+- **Status:** ready for review, or still a draft and why, with the PR link
 - **Fixed:** one line per root cause
 - **Rejected:** one line each, with the reason
+- **Still open:** known gaps this PR leaves
 - **Spin off:** one line per proposed PR, most harmful first, with how it goes wrong. Mark any that touch code this PR changes: those wait until it is merged, since a spinoff starts from the default branch
 - **Your call:** the **Ask** items
-- **Checks:** what ran and the result, and anything that was skipped or failed
-- **Description:** the draft, or "unchanged"
+- **Checks:** what ran and the result, and anything that was skipped
 
-End by asking whether to push, update the description and mark the PR ready. Do all three only after a yes. Ask in the same question which spin-offs to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead. After pushing, wait for CI to pass before marking it ready, and report a failure instead of marking it.
+When there are spin-offs, end by asking which to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead.
