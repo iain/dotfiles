@@ -104,7 +104,7 @@ CI can take a while, so show this as soon as the branch is pushed and you're wai
 - **Fixed:** one line per root cause
 - **Rejected:** one line each, with the reason
 - **Still open:** known gaps this PR leaves
-- **Follow-ups:** the open and waiting entries on the list, one line each, most harmful first, with how it goes wrong. Mark the ones this PR added
+- **Follow-ups:** only the entries this run added or changed, one line each, most harmful first, with how it goes wrong, and for a changed one what changed. Then count the other open and waiting entries in one line, such as "+12 more already on the list"
 - **Your call:** the **Ask** items
 - **Checks:** what ran locally, what CI ran, the results, and anything neither of them covered
 
@@ -113,7 +113,7 @@ When CI is done, follow up:
 - **It passed without changes:** one or two lines with the final status and the PR link. Don't repeat the summary.
 - **It failed and you fixed something, or you stopped:** show the summary again, updated, starting with what failed in CI, the cause and what you changed. While CI runs again after a fix, one line on what failed and what you pushed is enough.
 
-When the list has open entries, end the first summary by asking which to do. When this PR is itself a follow-up from step 10, don't ask: step 10 decides what comes next.
+When the list has open entries, end the first summary by asking which to do: the ones shown, all of them, or a choice from the full list, which you show only when asked. When this PR is itself a follow-up from step 10, don't ask: step 10 decides what comes next.
 
 ## 10. Follow-ups
 
@@ -127,6 +127,6 @@ For each one:
 4. Fix it test-first, commit, push, open a draft PR the way the repo's instructions say, and set the entry to `PR #<n>`.
 5. Do steps 1 to 9 for that PR, from the instructions you already have. What they turn up goes on the same list.
 
-If the user chose all of them, entries added along the way count as chosen too. If they chose some, finish those, then show what's on the list now and ask again. Stop when nothing is left to do, or when every entry left waits for a PR to be merged: list which PRs those are, and say that `/pr-ready next` picks the list up again later, in any session.
+If the user chose all of them, entries added along the way count as chosen too. If they chose some, finish those, then show the entries added or changed since you last asked, count the rest, and ask again. Stop when nothing is left to do, or when every entry left waits for a PR to be merged: list which PRs those are, and say that `/pr-ready next` picks the list up again later, in any session.
 
 Use `spinoff` only when the user asks for it for a particular follow-up. Set its entry to `in progress on <branch>` first, and name the entry and the list's path in the brief, so that session updates it.
