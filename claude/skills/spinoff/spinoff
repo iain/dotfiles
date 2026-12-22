@@ -2,7 +2,7 @@
 # Usage: spinoff <branch> <name> [file...] < brief
 #
 # Spin work off into its own tab in Rex: a fresh worktree of the current repo
-# in a directory called <name>, which bin/worktree opens as a tab in the
+# in a directory called <name>, which it opens as a tab in the
 # repo's session without bringing it to the front, with a new Claude session
 # in it that starts on the brief from stdin. Each file, a path relative to the
 # repo root, is copied to the same path in the worktree: a checkout only

@@ -9,16 +9,18 @@ worktree-path = "~/Code/worktrees/{{ repo }}/{{ branch | sanitize | lower | repl
 
 # Each worktree has a place in Rex (bin/rex-worktree): a tab in the repo's
 # session, or a session of its own once `wt session` promoted it. wt switch
-# brings it to the front, so the shell that ran it stays where it is.
+# brings it to the front, so the shell that ran it stays where it is. Not when
+# Claude runs wt (CLAUDECODE is set): it works on in the pane it's in, and
+# /spinoff opens the tab for the worktrees it hands to a new session itself.
 [switch]
 cd = false
 
 # Blocking, so the tab exists once wt switch --create returns.
 [pre-start]
-rex = "rex-worktree open --no-focus '{{ worktree_path }}' >/dev/null"
+rex = "[ -n \"${CLAUDECODE:-}\" ] || rex-worktree open --no-focus '{{ worktree_path }}' >/dev/null"
 
 [post-switch]
-rex = "rex-worktree open '{{ worktree_path }}' >/dev/null"
+rex = "[ -n \"${CLAUDECODE:-}\" ] || rex-worktree open '{{ worktree_path }}' >/dev/null"
 
 # Not pre-remove: run from the worktree's own tab, closing it would kill
 # wt remove halfway. The directory is gone by now, hence the main checkout.

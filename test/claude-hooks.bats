@@ -13,6 +13,18 @@ setup() {
 	[ "$(git -C "$(last_line)" branch --show-current)" = "fix/login" ]
 }
 
+@test "the WorktreeCreate hook gives the worktree no tab in Rex" {
+	stub_rex
+	rex_sessions app
+	rex_windows app
+
+	bash "$HOOKS/worktree-create.sh" <<<"{\"name\": \"feature\", \"cwd\": \"$REPO\"}"
+	sleep 1
+
+	[ -d "$HOME/Code/worktrees/app/feature" ]
+	not_logged "^window new"
+}
+
 @test "the WorktreeRemove hook removes the worktree and its unused branch" {
 	path=$(bash "$HOOKS/worktree-create.sh" <<<"{\"name\": \"feature\", \"cwd\": \"$REPO\"}" | tail -n 1)
 

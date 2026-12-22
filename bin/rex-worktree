@@ -9,6 +9,7 @@
 # moves it into a session of its own for long-running work, named
 # <repo>/<worktree> so it can't be mistaken for another repo's. Which one a
 # worktree has is Rex's own state: a session with that name, or else a tab.
+# One that Claude made for itself has neither until something opens it.
 #
 # open brings the worktree to the front (not with --no-focus, nor with
 # REX_WORKTREE_FOCUS=0, which reaches it through worktrunk's hooks) and

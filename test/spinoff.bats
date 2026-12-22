@@ -7,6 +7,8 @@ setup() {
 	rex_windows app
 	echo '{"window_id": "window:vraagbaak-redesign", "block_ids": ["block:vraagbaak-redesign"]}' | rex_replies "window new"
 	PATH=$BATS_TEST_DIRNAME/../claude/skills/spinoff:$PATH
+	# Claude runs it, and wt's hooks make no tab then: spinoff does.
+	export CLAUDECODE=1
 }
 
 # The tab's shell stays when Claude exits, so the worktree is still at hand.

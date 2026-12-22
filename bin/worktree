@@ -6,8 +6,8 @@
 # The one place scripts make worktrees, so Claude, /spinoff and the shell
 # share one layout, ~/Code/worktrees/<repo>/<branch-or-name-slug>, the same as
 # worktrunk's (config/worktrunk/config.toml). They're made with wt, so its
-# hooks run: each worktree gets a tab in Rex. Prints the path as the last line
-# of stdout; everything else goes to stderr.
+# hooks run: each worktree gets a tab in Rex, unless Claude makes it. Prints
+# the path as the last line of stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {

@@ -143,6 +143,21 @@ setup() {
 	not_logged "session.select"
 }
 
+# Claude works on in the pane it's in. The sleep is for the post-switch hook,
+# which runs in the background and would make the tab as well.
+@test "new gives a worktree that Claude makes no tab in Rex" {
+	stub_rex
+	rex_sessions app
+	rex_windows app
+	cd "$REPO"
+
+	CLAUDECODE=1 worktree new feature
+	sleep 1
+
+	[ -d "$HOME/Code/worktrees/app/feature" ]
+	not_logged "^window new"
+}
+
 @test "rm removes a worktree and its branch when the branch has nothing of its own" {
 	cd "$REPO"
 	path=$(worktree new feature | tail -n 1)

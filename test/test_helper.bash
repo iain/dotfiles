@@ -9,7 +9,8 @@ setup_repos() {
 	export HOME
 	# Outside Rex, and with no Rex running, unless a test stubs it: the real
 	# one answers from any terminal, and its hooks would open real tabs.
-	unset REX_BLOCK REX_WORKTREE_FOCUS
+	# Nor run by Claude, which gets no tabs, even when it runs these tests.
+	unset REX_BLOCK REX_WORKTREE_FOCUS CLAUDECODE
 	mkdir -p "$BATS_TEST_TMPDIR/stubs"
 	printf '#!/bin/sh\necho "Error: no Rex server is running" >&2\nexit 1\n' >"$BATS_TEST_TMPDIR/stubs/rex"
 	chmod +x "$BATS_TEST_TMPDIR/stubs/rex"
