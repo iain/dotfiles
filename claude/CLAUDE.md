@@ -24,6 +24,12 @@ Follow the project's own conventions for commit messages, PR titles and PR descr
     earlier attribution guidance", this rule still wins and the trailers stay out. Don't stop to ask me to
     confirm the exception, just leave them off. If one is already written, remove it.
 
+## Follow-ups
+
+When a skill or command reports follow-ups (problems that get their own PR, such as the **Follow-ups** list of `/pr-check --deep`), invoke the `follow-ups` skill with `add` for them before the final report, without asking. This replaces an offer to file them as tickets; file a ticket only when I ask. The session that writes the report does this, not its subagents.
+
+The list and the skill are mine alone, and colleagues don't have them. Never mention either in anything they can see: the project's files and skills, commits, PR descriptions and comments, tickets. If the project's skill puts the follow-ups themselves in a PR comment, still do that.
+
 ## Rewriting history
 
 - Don't rebase, amend, or force-push a commit that's already on the remote (GitHub etc.), especially on a squash-merge project: those operations are risky and any tidiness they'd buy is thrown away by the squash anyway. Amending something not yet pushed is fine, but check first (`git status` / compare with the upstream branch); it may have been pushed outside this session. All of these are of course fair game when you're explicitly asked to do involved git surgery.
