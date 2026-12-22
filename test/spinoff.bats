@@ -21,8 +21,8 @@ setup() {
 	[ "$(git -C "$worktree" branch --show-current)" = "iain/NFKO-123-redesign-the-vraagbaak-page" ]
 	brief=$(git -C "$worktree" rev-parse --path-format=absolute --git-path spinoff-brief.md)
 	[ "$(cat "$brief")" = "the brief" ]
-	grep -qxF "send -b block:vraagbaak-redesign claude 'Read $brief: it is your brief for this task.'" "$REX_LOG"
-	grep -qxF "send-key -b block:vraagbaak-redesign enter" "$REX_LOG"
+	grep -qxF "send -s block:vraagbaak-redesign -b block:vraagbaak-redesign claude 'Read $brief: it is your brief for this task.'" "$REX_LOG"
+	grep -qxF "send-key -s block:vraagbaak-redesign -b block:vraagbaak-redesign enter" "$REX_LOG"
 }
 
 # Its tab runs something already, such as the Claude that called spinoff, and
