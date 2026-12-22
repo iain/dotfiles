@@ -55,7 +55,8 @@ if [ -z "$terminal" ]; then
 	echo "spinoff: created $worktree, but its Claude session did not start: it has no tab in Rex" >&2
 	exit 1
 fi
-rex send -b "$terminal" "claude 'Read $brief: it is your brief for this task.'"
-rex send-key -b "$terminal" enter
+# -b alone only finds tabs in the caller's own session, and the new tab can be in another.
+rex send -s "$terminal" -b "$terminal" "claude 'Read $brief: it is your brief for this task.'"
+rex send-key -s "$terminal" -b "$terminal" enter
 
 echo "$worktree"
