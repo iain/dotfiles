@@ -1,6 +1,7 @@
 {
   "env": {
-    "MCP_PROTOCOL_NEGOTIATION": "legacy"
+    "MCP_PROTOCOL_NEGOTIATION": "legacy",
+    "PLAYWRIGHT_MCP_HEADLESS": "true"
   },
   "permissions": {
     "defaultMode": "auto"
