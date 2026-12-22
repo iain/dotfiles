@@ -2,16 +2,23 @@
 name: pr-ready
 description: Take the current branch's PR from "works" to "ready for review" by simplifying, reviewing, triaging, fixing, re-checking, and updating the description
 disable-model-invocation: true
-argument-hint: "[review level, default high]"
+argument-hint: "[review level, default high] | next"
 ---
 
 Make the current branch's pull request ready for review.
 
 Arguments: $ARGUMENTS
 
-The review level is the argument if one is given (`low`, `medium`, `high`, `xhigh`), otherwise `high`.
+The review level is the argument if one is given (`low`, `medium`, `high`, `xhigh`), otherwise `high`. With `next`, skip the current branch's PR: read the follow-up list, show it, ask which to do, and go to step 10.
 
 The repo's own instructions (`CLAUDE.md`, docs) decide the check commands, commit style, test approach and PR description format. This skill only decides the order of work.
+
+**The follow-up list** holds the problems found along the way that get their own PR. There is one per repo, shared by every session and worktree, at `${XDG_STATE_HOME:-$HOME/.local/state}/pr-ready/<repo>.md`, where `<repo>` is the name of the directory that holds `git rev-parse --path-format=absolute --git-common-dir`. Create it when it's missing. Each entry has:
+
+- a title, the files involved, how it goes wrong, and the PR that turned it up
+- a status: `open`, `waiting for #<n>` (it touches code that PR changes), `in progress on <branch>`, `PR #<n>`, or `rejected: <reason>`
+
+Other sessions write to it too, so read it again right before each change and edit only the entries you mean to. Remove an entry once its PR is merged; keep the rejected ones, so they aren't argued again.
 
 Keep everything local until step 8: no pushes, PR edits or comments before the work is reviewed and verified.
 
@@ -38,16 +45,18 @@ A review may run in the background. Wait for its result. If one fails or can't r
 
 ## 4. Triage
 
-Merge everything into one list, joining findings that share a cause. Check each against the code before believing it, then decide:
+Merge everything into one list, joining findings that share a cause. Then read the follow-up list: a finding that's already on it, in any status, isn't new. Add what this review learned to its entry and leave it out of the triage, unless this PR makes it worse. Check each remaining finding against the code before believing it, then decide:
 
 | Decision | When |
 | --- | --- |
 | **Fix** | A real problem this PR adds or worsens, or a nit that is cheap and clearly right |
 | **Reject** | Wrong, deliberate, or the fix costs more than the problem. Write down the reason |
-| **Spin off** | A real problem that was there before this PR, with a concrete way it goes wrong |
+| **Follow up** | A real problem that was there before this PR, with a concrete way it goes wrong |
 | **Ask** | The answer is a product or design decision only the user can make |
 
-Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise spin it off, grouping those that share a cause. A pre-existing nit, or one without a concrete failure, is a reject.
+Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise put it on the follow-up list, as one entry for those that share a cause or are easiest to fix together. A pre-existing nit, or one without a concrete failure, is a reject. Put rejected pre-existing problems on the list too, except nits.
+
+Never start on a follow-up here, or hand it to another session: it only goes on the list.
 
 Show the list with its decisions, then carry on. Hold the **Ask** items for the summary unless other fixes depend on the answer; in that case ask now.
 
@@ -95,7 +104,7 @@ CI can take a while, so show this as soon as the branch is pushed and you're wai
 - **Fixed:** one line per root cause
 - **Rejected:** one line each, with the reason
 - **Still open:** known gaps this PR leaves
-- **Spin off:** one line per proposed PR, most harmful first, with how it goes wrong. Mark any that touch code this PR changes: those wait until it is merged, since a spinoff starts from the default branch
+- **Follow-ups:** the open and waiting entries on the list, one line each, most harmful first, with how it goes wrong. Mark the ones this PR added
 - **Your call:** the **Ask** items
 - **Checks:** what ran locally, what CI ran, the results, and anything neither of them covered
 
@@ -104,4 +113,20 @@ When CI is done, follow up:
 - **It passed without changes:** one or two lines with the final status and the PR link. Don't repeat the summary.
 - **It failed and you fixed something, or you stopped:** show the summary again, updated, starting with what failed in CI, the cause and what you changed. While CI runs again after a fix, one line on what failed and what you pushed is enough.
 
-When there are spin-offs, end the first summary by asking which to start, then invoke `spinoff` once for each one chosen. If it can't run here, give the user the briefs instead.
+When the list has open entries, end the first summary by asking which to do. When this PR is itself a follow-up from step 10, don't ask: step 10 decides what comes next.
+
+## 10. Follow-ups
+
+Do the chosen follow-ups in this session, one at a time, most harmful first. Start the next only when the current PR's CI is done, or you stopped on it. Choosing a follow-up is the user's approval to commit, push and open a PR for it.
+
+For each one:
+
+1. Read its entry again, and skip it if another session has taken it. For a `waiting` entry, check whether that PR is merged: if not, leave it and take the next. Otherwise set it to `in progress on <branch>`.
+2. Run `worktree new <branch> <name>`, which branches from the fetched default branch and prints the path. `<name>` is one to three kebab-case words. Switch to it with `EnterWorktree` and that `path`, after leaving the previous one with `ExitWorktree` and `keep`. If that's refused, work with absolute paths and `git -C`.
+3. Check that the problem still exists there. If it doesn't, remove the entry, say so and take the next.
+4. Fix it test-first, commit, push, open a draft PR the way the repo's instructions say, and set the entry to `PR #<n>`.
+5. Do steps 1 to 9 for that PR, from the instructions you already have. What they turn up goes on the same list.
+
+If the user chose all of them, entries added along the way count as chosen too. If they chose some, finish those, then show what's on the list now and ask again. Stop when nothing is left to do, or when every entry left waits for a PR to be merged: list which PRs those are, and say that `/pr-ready next` picks the list up again later, in any session.
+
+Use `spinoff` only when the user asks for it for a particular follow-up. Set its entry to `in progress on <branch>` first, and name the entry and the list's path in the brief, so that session updates it.
