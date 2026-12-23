@@ -80,14 +80,14 @@ Running this skill is the user's approval to push the branch, update the PR's ti
 
 1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
 2. Push, and update the title and description if they changed.
-3. Sign off each step on the pushed commit, which shows on the PR: `~/.claude/skills/pr-ready/sign-off <step> done "<outcome>"`, where `<step>` is `simplify`, `code-review`, `security-review` or `local-checks`, and the outcome is short, such as "2 findings, both fixed". Sign off only what ran on this branch and had its findings handled. For a step that was skipped or couldn't run, use `skipped "<reason>"`. The statuses are public, so don't mention private skills, lists or conversations in them.
+3. Sign off each step on the pushed commit, which shows on the PR: `~/.claude/skills/pr-ready/sign-off <step> done "<outcome>"`, where `<step>` is `simplify`, `code-review`, `security-review`, `ui-review` or `local-checks`, and the outcome is short, such as "2 findings, both fixed". Do all five in one command. Sign off as done only what ran on this branch, passed, and had its findings handled. Without a UI change, `ui-review` is done with "No UI change". For a step that was skipped or couldn't run, use `skipped "<reason>"`. The statuses are public, so don't mention private skills, lists or conversations in them.
 4. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
-5. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime. When they pass, or when none run, run `~/.claude/skills/pr-ready/sign-off check`, and mark the PR ready only if it succeeds.
+5. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime. When they pass, or when none run, mark the PR ready with `~/.claude/skills/pr-ready/sign-off ready`, which refuses when a step isn't signed off as done. Never use `gh pr ready` for it.
 6. If marking it ready starts more checks, wait for those too, again in the background. Show the summary now if you haven't yet. The work isn't done until they pass.
 
-When CI fails because of this PR, fix it, rerun the affected tests, review the fix as in step 6, push and sign off again: the new commit has no statuses yet. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+When CI fails because of this PR, fix it, rerun the affected tests, invoke `code-review` with args `<level> <last pushed commit>..HEAD`, and push. The new commit has no statuses yet, so sign off again and run `sign-off ready` again once CI passes, also when the PR was ready already. If that refuses, turn the PR back into a draft. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
 
-Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a local check or a CI check that runs on drafts failed or couldn't run, or when a step isn't signed off as done. CI that skips drafts is no reason to leave it a draft.
+Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, when a CI check that runs on drafts failed or couldn't run, or when `sign-off ready` refuses. CI that skips drafts is no reason to leave it a draft.
 
 ## 9. Summary
 

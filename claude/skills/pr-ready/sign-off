@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Usage: sign-off <step> done|skipped <description>
-#        sign-off check
+#        sign-off ready
 #
 # Shows on GitHub that a review step was done for the last commit, as a commit
 # status. A status stays with its commit, so a later push starts without any.
-# `check` fails and names the steps that aren't signed off as done.
+# `ready` marks the PR ready for review, but only when every step was done.
 set -euo pipefail
 
-steps=(simplify code-review security-review local-checks)
+steps=(simplify code-review security-review ui-review local-checks)
 
 usage() {
 	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
@@ -44,7 +44,7 @@ sign_off() {
 		-f "state=$state" -f "context=signoff/$step" -f "description=$description"
 }
 
-check() {
+mark_ready() {
 	local commit signed_off step missing=()
 	commit=$(pushed_commit)
 	signed_off=$(gh api --paginate "repos/{owner}/{repo}/commits/$commit/status" \
@@ -59,12 +59,13 @@ check() {
 		echo "not signed off: ${missing[*]}" >&2
 		exit 1
 	fi
+	gh pr ready
 }
 
 if [ $# -eq 3 ]; then
 	sign_off "$@"
-elif [ "$*" = check ]; then
-	check
+elif [ "$*" = ready ]; then
+	mark_ready
 else
 	usage
 fi

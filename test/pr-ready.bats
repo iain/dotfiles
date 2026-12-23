@@ -62,20 +62,24 @@ STUB
 	[ ! -s "$GH_LOG" ]
 }
 
-@test "sign-off check names the steps the pushed commit has no green status for" {
+@test "sign-off ready names the steps without a green status and leaves the PR alone" {
 	printf 'signoff/simplify\nsignoff/local-checks\n' >"$PASSED"
 
-	run sign-off check
+	run sign-off ready
 
 	[ "$status" -eq 1 ]
-	[ "$output" = "not signed off: code-review security-review" ]
+	[ "$output" = "not signed off: code-review security-review ui-review" ]
 	grep -qxF "repos/{owner}/{repo}/commits/$(git rev-parse HEAD)/status" "$GH_LOG"
+	run grep -xF "ready" "$GH_LOG"
+	[ "$status" -eq 1 ]
 }
 
-@test "sign-off check succeeds when every step is signed off" {
-	printf 'signoff/%s\n' simplify code-review security-review local-checks >"$PASSED"
+@test "sign-off ready marks the PR ready when every step is signed off" {
+	printf 'signoff/%s\n' simplify code-review security-review ui-review local-checks >"$PASSED"
 
-	run sign-off check
+	run sign-off ready
 
 	[ "$status" -eq 0 ]
+	[ "$(tail -2 "$GH_LOG")" = "pr
+ready" ]
 }
