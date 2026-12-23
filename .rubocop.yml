@@ -1,0 +1,24 @@
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Plain if/else over postfix conditionals.
+Style/IfUnlessModifier:
+  Enabled: false
+
+Style/WhileUntilModifier:
+  Enabled: false
+
+# Setup steps read best from top to bottom.
+Metrics:
+  Enabled: false
+
+# `select { a != b }` says what it's looking for.
+Style/InverseMethods:
+  Enabled: false

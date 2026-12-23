@@ -255,5 +255,5 @@ offered() {
 # bash 3.2, which install.sh must work with on a new Mac.
 last_line() {
 	# shellcheck disable=SC2154 # bats sets lines
-	printf '%s\n' "${lines[${#lines[@]}-1]}"
+	printf '%s\n' "${lines[${#lines[@]} - 1]}"
 }

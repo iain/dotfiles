@@ -27,7 +27,7 @@ set -euo pipefail
 PROG=$(basename "$0")
 
 usage() {
-  cat <<EOF
+	cat <<EOF
 Usage: $PROG [-n|--dry-run] [-h|--help]
 
 Delete local branches whose pull request was merged, or that are merged into
@@ -43,35 +43,42 @@ EOF
 
 dry_run=0
 while [ $# -gt 0 ]; do
-  case "$1" in
-    -n|--dry-run) dry_run=1; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) printf '%s: unknown option: %s\n\n' "$PROG" "$1" >&2; usage >&2; exit 2 ;;
-  esac
+	case "$1" in
+		-n | --dry-run)
+			dry_run=1; shift
+			;;
+		-h | --help)
+			usage; exit 0
+			;;
+		*)
+			printf '%s: unknown option: %s\n\n' "$PROG" "$1" >&2
+			usage >&2; exit 2
+			;;
+	esac
 done
 
 if ! git rev-parse --git-dir >/dev/null 2>&1; then
-  echo "$PROG: not inside a git repository" >&2
-  exit 1
+	echo "$PROG: not inside a git repository" >&2
+	exit 1
 fi
 
 # Dry-run lines go to stderr, so they still show when a command's own output
 # is silenced.
 run() {
-  if [ "$dry_run" = 1 ]; then
-    {
-      printf '  [dry-run]'
-      printf ' %q' "$@"
-      printf '\n'
-    } >&2
-  else
-    "$@"
-  fi
+	if [ "$dry_run" = 1 ]; then
+		{
+			printf '  [dry-run]'
+			printf ' %q' "$@"
+			printf '\n'
+		} >&2
+	else
+		"$@"
+	fi
 }
 
 echo "Fetching from all remotes..."
 if ! git fetch --all --prune; then
-  echo "$PROG: warning: git fetch failed, continuing with existing state" >&2
+	echo "$PROG: warning: git fetch failed, continuing with existing state" >&2
 fi
 
 echo "Pruning stale worktree metadata..."
@@ -82,7 +89,7 @@ repo_root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 # Default branch from origin/HEAD; fall back to main.
 default_branch=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)
 if [ -z "${default_branch:-}" ]; then
-  default_branch=main
+	default_branch=main
 fi
 
 # Empty in detached HEAD — that's fine.
@@ -91,41 +98,41 @@ current_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
 # Merged pull requests as "branch<TAB>head commit<TAB>number".
 merged_prs=""
 if command -v gh >/dev/null 2>&1; then
-  if ! merged_prs=$(gh pr list --state merged --author @me --limit 500 \
-      --json headRefName,headRefOid,number --jq '.[] | "\(.headRefName)\t\(.headRefOid)\t\(.number)"' 2>/dev/null); then
-    echo "$PROG: warning: could not list merged pull requests, only checking git" >&2
-    merged_prs=""
-  fi
+	if ! merged_prs=$(gh pr list --state merged --author @me --limit 500 \
+		--json headRefName,headRefOid,number --jq '.[] | "\(.headRefName)\t\(.headRefOid)\t\(.number)"' 2>/dev/null); then
+		echo "$PROG: warning: could not list merged pull requests, only checking git" >&2
+		merged_prs=""
+	fi
 else
-  echo "$PROG: warning: gh is not installed, squash-merged branches won't be found" >&2
+	echo "$PROG: warning: gh is not installed, squash-merged branches won't be found" >&2
 fi
 
 # Branches already merged into the default branch (skip if the local default
 # branch is missing — merged pull requests are still found).
 merged_branches=""
 if git show-ref --verify --quiet "refs/heads/$default_branch"; then
-  merged_branches=$(git branch --merged "$default_branch" --format='%(refname:short)')
+	merged_branches=$(git branch --merged "$default_branch" --format='%(refname:short)')
 else
-  echo "$PROG: warning: local $default_branch not found, skipping --merged check" >&2
+	echo "$PROG: warning: local $default_branch not found, skipping --merged check" >&2
 fi
 
 # The working directories of Rex's terminals in which an agent is working or
 # waiting for input, one per line. Claude reports that state to its terminal
 # itself, and Rex keeps it per pane.
 busy_agent_dirs() {
-  local block
-  for block in $(rex block ls --all --quiet --short=false); do
-    if rex block call -b "$block" program_status | jq -e 'any(.records[]?; .state == "working" or .state == "blocked")' >/dev/null; then
-      rex block call -b "$block" process | jq -r '.foreground.cwd // empty'
-    fi
-  done
+	local block
+	for block in $(rex block ls --all --quiet --short=false); do
+		if rex block call -b "$block" program_status | jq -e 'any(.records[]?; .state == "working" or .state == "blocked")' >/dev/null; then
+			rex block call -b "$block" process | jq -r '.foreground.cwd // empty'
+		fi
+	done
 }
 
 # Asked from any terminal, while Rex runs. Empty otherwise: Rex can't see
 # agents running elsewhere.
 busy_agents=""
 if command -v rex >/dev/null && rex --autostart=false ls --quiet >/dev/null 2>&1; then
-  busy_agents=$(busy_agent_dirs 2>/dev/null || true)
+	busy_agents=$(busy_agent_dirs 2>/dev/null || true)
 fi
 
 # Map branch -> worktree path.
@@ -145,13 +152,13 @@ detached_worktrees=$(git worktree list --porcelain | awk '
 ')
 
 worktree_for() {
-  printf '%s\n' "$worktrees" | awk -F '\t' -v b="$1" '$1 == b { print $2; exit }'
+	printf '%s\n' "$worktrees" | awk -F '\t' -v b="$1" '$1 == b { print $2; exit }'
 }
 
 # True when an agent that is working or waiting for input runs anywhere
 # inside the given worktree.
 agent_busy_in() {
-  printf '%s\n' "$busy_agents" | awk -v p="$1" '
+	printf '%s\n' "$busy_agents" | awk -v p="$1" '
     $0 == p || index($0, p "/") == 1 { found = 1 }
     END { exit !found }
   '
@@ -161,112 +168,112 @@ agent_busy_in() {
 # whose upstream is gone but has none of mine may have someone else's, like
 # Renovate's, so GitHub is asked about that branch alone.
 merged_prs_of() {
-  local branch=$1 track=$2 found
+	local branch=$1 track=$2 found
 
-  found=$(printf '%s\n' "$merged_prs" | awk -F '\t' -v b="$branch" '$1 == b { print $2 "\t" $3 }')
-  if [ -z "$found" ] && [ "$track" = "[gone]" ]; then
-    found=$(gh pr list --state merged --head "$branch" \
-      --json headRefOid,number --jq '.[] | "\(.headRefOid)\t\(.number)"' 2>/dev/null || true)
-  fi
-  printf '%s\n' "$found"
+	found=$(printf '%s\n' "$merged_prs" | awk -F '\t' -v b="$branch" '$1 == b { print $2 "\t" $3 }')
+	if [ -z "$found" ] && [ "$track" = "[gone]" ]; then
+		found=$(gh pr list --state merged --head "$branch" \
+			--json headRefOid,number --jq '.[] | "\(.headRefOid)\t\(.number)"' 2>/dev/null || true)
+	fi
+	printf '%s\n' "$found"
 }
 
 # True when one of the merged pull requests holds every commit up to the tip.
 # A pull request can be ahead of the branch: commits pushed on GitHub, like an
 # update from the default branch or new visual baselines, never reach it.
 merged_pr_contains() {
-  local tip=$1 prs=$2 head number
+	local tip=$1 prs=$2 head number
 
-  while IFS=$'\t' read -r head number; do
-    if [ -z "$head" ]; then
-      continue
-    fi
-    if [ "$head" = "$tip" ]; then
-      return 0
-    fi
-    if git fetch --quiet origin "pull/$number/head" && git merge-base --is-ancestor "$tip" FETCH_HEAD; then
-      return 0
-    fi
-  done <<< "$prs"
-  return 1
+	while IFS=$'\t' read -r head number; do
+		if [ -z "$head" ]; then
+			continue
+		fi
+		if [ "$head" = "$tip" ]; then
+			return 0
+		fi
+		if git fetch --quiet origin "pull/$number/head" && git merge-base --is-ancestor "$tip" FETCH_HEAD; then
+			return 0
+		fi
+	done <<<"$prs"
+	return 1
 }
 
 is_merged_pr_head() {
-  printf '%s\n' "$merged_prs" | awk -F '\t' -v c="$1" '
+	printf '%s\n' "$merged_prs" | awk -F '\t' -v c="$1" '
     $2 == c { found = 1 }
     END { exit !found }
   '
 }
 
 is_merged_into_default() {
-  grep -qxF "$1" <<<"$merged_branches"
+	grep -qxF "$1" <<<"$merged_branches"
 }
 
 # The pull request a review branch from `worktree pr` checks out, found
 # through its refs/pull/<n>/head upstream. Empty for any other branch.
 review_pr_of() {
-  git config --get "branch.$1.merge" | sed -n 's|^refs/pull/\([0-9][0-9]*\)/head$|\1|p' || true
+	git config --get "branch.$1.merge" | sed -n 's|^refs/pull/\([0-9][0-9]*\)/head$|\1|p' || true
 }
 
 # Says why something stays, and counts it for the summary.
 skip() {
-  echo "$1"
-  skipped=$((skipped + 1))
+	echo "$1"
+	skipped=$((skipped + 1))
 }
 
 # A review branch goes once its pull request is merged or closed, whoever
 # wrote it, unless it has commits the pull request doesn't.
 review_finished() {
-  local branch=$1 number=$2 state
+	local branch=$1 number=$2 state
 
-  if ! state=$(gh pr view "$number" --json state --jq .state 2>/dev/null); then
-    skip "$branch: could not look up pull request #$number, keeping"
-    return 1
-  fi
-  if [ "$state" = OPEN ]; then
-    return 1
-  fi
+	if ! state=$(gh pr view "$number" --json state --jq .state 2>/dev/null); then
+		skip "$branch: could not look up pull request #$number, keeping"
+		return 1
+	fi
+	if [ "$state" = OPEN ]; then
+		return 1
+	fi
 
-  if ! git fetch --quiet origin "pull/$number/head"; then
-    skip "$branch: could not fetch pull request #$number, keeping"
-    return 1
-  fi
-  if [ "$(git rev-list --count "FETCH_HEAD..refs/heads/$branch")" != 0 ]; then
-    skip "$branch: has commits pull request #$number doesn't, keeping"
-    return 1
-  fi
+	if ! git fetch --quiet origin "pull/$number/head"; then
+		skip "$branch: could not fetch pull request #$number, keeping"
+		return 1
+	fi
+	if [ "$(git rev-list --count "FETCH_HEAD..refs/heads/$branch")" != 0 ]; then
+		skip "$branch: has commits pull request #$number doesn't, keeping"
+		return 1
+	fi
 }
 
 # Removes the branch's worktree, if it has one. Fails when it has to stay.
 remove_worktree() {
-  local branch=$1 wt=$2 status_out
+	local branch=$1 wt=$2 status_out
 
-  if [ "$wt" = "$repo_root" ]; then
-    echo "$branch: checked out in the main checkout, skipping"
-    return 1
-  fi
+	if [ "$wt" = "$repo_root" ]; then
+		echo "$branch: checked out in the main checkout, skipping"
+		return 1
+	fi
 
-  if ! status_out=$(git -C "$wt" status --porcelain); then
-    echo "$branch: failed to read worktree at $wt, skipping" >&2
-    return 1
-  fi
-  if [ -n "$status_out" ]; then
-    echo "$branch: worktree $wt has uncommitted changes, skipping"
-    return 1
-  fi
+	if ! status_out=$(git -C "$wt" status --porcelain); then
+		echo "$branch: failed to read worktree at $wt, skipping" >&2
+		return 1
+	fi
+	if [ -n "$status_out" ]; then
+		echo "$branch: worktree $wt has uncommitted changes, skipping"
+		return 1
+	fi
 
-  if agent_busy_in "$wt"; then
-    echo "$branch: an agent is still working in $wt, skipping"
-    return 1
-  fi
+	if agent_busy_in "$wt"; then
+		echo "$branch: an agent is still working in $wt, skipping"
+		return 1
+	fi
 
-  # Through wt, whose hooks close the worktree's tab or session in Rex. The
-  # branch stays: the caller decides about it by its own rules.
-  echo "$branch: removing worktree $wt"
-  if ! run wt remove "$wt" --no-delete-branch --foreground --yes; then
-    echo "$branch: failed to remove worktree, skipping" >&2
-    return 1
-  fi
+	# Through wt, whose hooks close the worktree's tab or session in Rex. The
+	# branch stays: the caller decides about it by its own rules.
+	echo "$branch: removing worktree $wt"
+	if ! run wt remove "$wt" --no-delete-branch --foreground --yes; then
+		echo "$branch: failed to remove worktree, skipping" >&2
+		return 1
+	fi
 }
 
 deleted=0
@@ -274,79 +281,79 @@ removed_worktrees=0
 skipped=0
 
 while IFS=$'\t' read -r branch upstream track; do
-  if [ "$branch" = "$default_branch" ]; then
-    continue
-  fi
+	if [ "$branch" = "$default_branch" ]; then
+		continue
+	fi
 
-  tip=$(git rev-parse "refs/heads/$branch")
-  review_pr=$(review_pr_of "$branch")
-  branch_prs=$(merged_prs_of "$branch" "$track")
-  if [ -n "$review_pr" ]; then
-    if ! review_finished "$branch" "$review_pr"; then
-      continue
-    fi
-  elif merged_pr_contains "$tip" "$branch_prs"; then
-    :
-  elif [ -n "$upstream" ] && is_merged_into_default "$branch"; then
-    :
-  elif [ -n "$branch_prs" ]; then
-    skip "$branch: has commits after its pull request was merged, keeping"
-    continue
-  elif [ "$track" = "[gone]" ]; then
-    skip "$branch: upstream is gone but it isn't merged, keeping"
-    continue
-  else
-    continue
-  fi
+	tip=$(git rev-parse "refs/heads/$branch")
+	review_pr=$(review_pr_of "$branch")
+	branch_prs=$(merged_prs_of "$branch" "$track")
+	if [ -n "$review_pr" ]; then
+		if ! review_finished "$branch" "$review_pr"; then
+			continue
+		fi
+	elif merged_pr_contains "$tip" "$branch_prs"; then
+		:
+	elif [ -n "$upstream" ] && is_merged_into_default "$branch"; then
+		:
+	elif [ -n "$branch_prs" ]; then
+		skip "$branch: has commits after its pull request was merged, keeping"
+		continue
+	elif [ "$track" = "[gone]" ]; then
+		skip "$branch: upstream is gone but it isn't merged, keeping"
+		continue
+	else
+		continue
+	fi
 
-  if [ -n "$current_branch" ] && [ "$branch" = "$current_branch" ]; then
-    skip "$branch: currently checked out, skipping"
-    continue
-  fi
+	if [ -n "$current_branch" ] && [ "$branch" = "$current_branch" ]; then
+		skip "$branch: currently checked out, skipping"
+		continue
+	fi
 
-  wt=$(worktree_for "$branch")
-  if [ -n "$wt" ]; then
-    if remove_worktree "$branch" "$wt"; then
-      removed_worktrees=$((removed_worktrees + 1))
-    else
-      skipped=$((skipped + 1))
-      continue
-    fi
-  fi
+	wt=$(worktree_for "$branch")
+	if [ -n "$wt" ]; then
+		if remove_worktree "$branch" "$wt"; then
+			removed_worktrees=$((removed_worktrees + 1))
+		else
+			skipped=$((skipped + 1))
+			continue
+		fi
+	fi
 
-  echo "$branch: deleting branch"
-  if run git branch -D "$branch"; then
-    deleted=$((deleted + 1))
-  else
-    echo "$branch: failed to delete branch" >&2
-    skipped=$((skipped + 1))
-  fi
+	echo "$branch: deleting branch"
+	if run git branch -D "$branch"; then
+		deleted=$((deleted + 1))
+	else
+		echo "$branch: failed to delete branch" >&2
+		skipped=$((skipped + 1))
+	fi
 done < <(git for-each-ref --format='%(refname:short)%09%(upstream)%09%(upstream:track)' refs/heads)
 
 current_worktree=$(git rev-parse --show-toplevel)
 
 while IFS=$'\t' read -r wt head; do
-  if [ -z "$wt" ]; then
-    continue
-  fi
-  if ! is_merged_pr_head "$head"; then
-    continue
-  fi
+	if [ -z "$wt" ]; then
+		continue
+	fi
+	if ! is_merged_pr_head "$head"; then
+		continue
+	fi
 
-  label="detached ${head:0:9}"
-  if [ "$wt" = "$current_worktree" ]; then
-    skip "$label: currently checked out, skipping"
-  elif remove_worktree "$label" "$wt"; then
-    removed_worktrees=$((removed_worktrees + 1))
-  else
-    skipped=$((skipped + 1))
-  fi
-done <<< "$detached_worktrees"
+	label="detached ${head:0:9}"
+	if [ "$wt" = "$current_worktree" ]; then
+		skip "$label: currently checked out, skipping"
+	elif remove_worktree "$label" "$wt"; then
+		removed_worktrees=$((removed_worktrees + 1))
+	else
+		skipped=$((skipped + 1))
+	fi
+done <<<"$detached_worktrees"
 
 if [ "$dry_run" = 1 ]; then
-  printf '\n%d branches would be deleted, %d worktrees removed, %d kept or skipped\n' \
-    "$deleted" "$removed_worktrees" "$skipped"
+	printf '\n%d branches would be deleted, %d worktrees removed, %d kept or skipped\n' \
+		"$deleted" "$removed_worktrees" "$skipped"
 else
-  printf '\n%d branches deleted, %d worktrees removed, %d kept or skipped\n' \
-    "$deleted" "$removed_worktrees" "$skipped"
+	printf '\n%d branches deleted, %d worktrees removed, %d kept or skipped\n' \
+		"$deleted" "$removed_worktrees" "$skipped"
 fi

@@ -93,9 +93,7 @@ end
 # or logged out, and a private email reads as empty.
 def github_user_field(field)
   value = ""
-  if installed?("gh")
-    value = `gh api user --jq .#{field} 2>/dev/null`.strip
-  end
+  value = `gh api user --jq .#{field} 2>/dev/null`.strip if installed?("gh")
 
   if value.empty?
     nil
@@ -139,9 +137,7 @@ end
 # single source of truth); the rubocop MCP server is registered at user scope.
 # Each action is guarded by a presence check, so re-runs are no-ops.
 def setup_claude
-  if !installed?("claude")
-    install_claude
-  end
+  install_claude unless installed?("claude")
 
   settings = tracked_claude_settings
   apply_claude_settings(settings)
@@ -305,9 +301,7 @@ end
 # still shutting down.
 def sol_exited_within?(seconds)
   deadline = Time.now + seconds
-  while sol_running? && Time.now < deadline
-    sleep 0.1
-  end
+  sleep 0.1 while sol_running? && Time.now < deadline
   !sol_running?
 end
 
@@ -343,8 +337,8 @@ def check_signing
 
   config_local = CONFIG_DEST / "git" / "config.local"
   unless config_local.file?
-    problems << "Per-machine identity missing (#{config_local}); commits use an auto-detected name/email.\n" \
-                "    Fix: run `mise run setup-identity`."
+    problems << "Per-machine identity missing (#{config_local}); commits use an auto-detected name/email.\n    " \
+                "Fix: run `mise run setup-identity`."
   end
 
   signing_key = `git config --get user.signingkey`.strip
@@ -357,18 +351,18 @@ def check_signing
       email  = `git config --get user.email`.strip
 
       unless ALLOWED_SIGNERS.file? && ALLOWED_SIGNERS.read.include?(pubkey)
-        problems << "Signing key not in #{ALLOWED_SIGNERS}; your commits verify as untrusted locally.\n" \
-                    "    Fix: add this line to config/git/allowed_signers:\n" \
-                    "      #{email} #{pubkey}"
+        problems << "Signing key not in #{ALLOWED_SIGNERS}; your commits verify as untrusted locally.\n    " \
+                    "Fix: add this line to config/git/allowed_signers:\n      " \
+                    "#{email} #{pubkey}"
       end
 
       if installed?("gh") && system("gh auth status > /dev/null 2>&1")
         login      = `gh api user --jq .login 2>/dev/null`.strip
         registered = `gh api users/#{login}/ssh_signing_keys --jq '.[].key' 2>/dev/null`
         unless registered.include?(pubkey)
-          problems << "Signing key not registered on GitHub; pushed commits show \"Unverified\".\n" \
-                      "    Fix: gh ssh-key add #{key_path} --type signing --title \"<machine-name>\"\n" \
-                      "    (first run if needed: gh auth refresh -h github.com -s admin:ssh_signing_key)"
+          problems << "Signing key not registered on GitHub; pushed commits show \"Unverified\".\n    " \
+                      "Fix: gh ssh-key add #{key_path} --type signing --title \"<machine-name>\"\n    " \
+                      "(first run if needed: gh auth refresh -h github.com -s admin:ssh_signing_key)"
         end
       end
     else

@@ -171,14 +171,14 @@ host=$(scutil --get ComputerName 2>/dev/null || hostname -s)
 branch="" dirty="" ahead=0 behind=0
 while IFS= read -r line; do
 	case $line in
-	"# branch.head "*) branch=${line#\# branch.head } ;;
-	"# branch.ab "*)
-		ab=${line#\# branch.ab }
-		ahead=${ab%% *} behind=${ab##* }
-		ahead=${ahead#+} behind=${behind#-}
-		;;
-	"#"*) ;;
-	?*) dirty="*" ;;
+		"# branch.head "*) branch=${line#\# branch.head } ;;
+		"# branch.ab "*)
+			ab=${line#\# branch.ab }
+			ahead=${ab%% *} behind=${ab##* }
+			ahead=${ahead#+} behind=${behind#-}
+			;;
+		"#"*) ;;
+		?*) dirty="*" ;;
 	esac
 done < <([ -d "$dir" ] && git --no-optional-locks -C "$dir" status --porcelain=v2 --branch --untracked-files=no 2>/dev/null)
 
@@ -239,7 +239,7 @@ if [ -n "$model" ]; then
 	fi
 	# The top levels burn through the usage limits fastest.
 	case $effort in
-	xhigh | max) model_colour=$yellow ;;
+		xhigh | max) model_colour=$yellow ;;
 	esac
 	add "$model_colour" "$model_text"
 fi

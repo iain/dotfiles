@@ -1,5 +1,5 @@
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtins.pkl"
 
 // The pre-commit hook runs through the global `hook.hk-pre-commit` in
 // config/git/config, so this file is all a repo needs. `mise run lint` and CI
@@ -8,6 +8,19 @@ import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtin
 local linters = new Mapping<String, Step> {
   // Picks scripts by shebang as well as by .sh/.bash, so bin/ is covered.
   ["shellcheck"] = Builtins.shellcheck
+  // Indentation comes from .editorconfig.
+  ["shfmt"] = Builtins.shfmt
+  ["rubocop"] = (Builtins.rubocop) {
+    glob = "bin/dotfiles-setup"
+  }
+  ["taplo"] = Builtins.taplo
+  ["actionlint"] = Builtins.actionlint
+  ["zizmor"] = Builtins.zizmor
+  // One file at a time: fish takes any others as arguments to the first.
+  ["fish"] {
+    glob = "**/*.fish"
+    check = "for file in {{files}}; do fish --no-execute \"$file\" || exit 1; done"
+  }
 }
 
 hooks {
@@ -16,11 +29,13 @@ hooks {
     stash = "git"
     steps {
       ...linters
+      ["gitleaks"] = (Builtins.gitleaks) { scan = "staged" }
     }
   }
   ["check"] {
     steps {
       ...linters
+      ["gitleaks"] = Builtins.gitleaks
     }
   }
   ["fix"] {
