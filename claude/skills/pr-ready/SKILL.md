@@ -66,7 +66,7 @@ Triage and fix once more if needed, then stop. At most one more round: anything 
 
 Run only the tests and checks that cover what this PR changes: the specs for the changed code and for what depends on it, plus linters and type checks, limited to the changed files where the tool allows it. Run an e2e test only when it covers the changed flow and the repo can run it on its own. Leave the full suite to CI, even when the repo's instructions describe a command for it: it can be too heavy for a laptop.
 
-Fix failures and rerun. Don't call a failure flaky or unrelated without evidence, such as the same failure on the base branch.
+Fix failures, rerun and commit. Don't call a failure flaky or unrelated without evidence, such as the same failure on the base branch.
 
 Then draft the PR title and description from the final diff against the base, following the repo's and user's rules. Keep the parts of the current description that are still true, and claim only checks that ran.
 
@@ -76,17 +76,30 @@ Then draft the PR title and description from the final diff against the base, fo
 
 ## 8. Publish
 
-Running this skill is the user's approval to push the branch, update the PR's title and description, and mark it ready. Don't ask again.
+Running this skill is the user's approval to push the branch, update the PR's title and description, put the sign-offs on it, and mark it ready. Don't ask again.
 
 1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
-2. Push, and update the title and description if they changed.
+2. Push, note the full SHA of the pushed commit, and update the title and description if they changed.
 3. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
-4. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime. When they pass, or when none run, mark the PR ready.
-5. If marking it ready starts more checks, wait for those too, again in the background. Show the summary now if you haven't yet. The work isn't done until they pass.
+4. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime.
+5. When they pass, or when none run, sign off (below). `signoff/*` statuses from an earlier run are listed with the checks, but they say nothing about CI: leave them out, red ones too.
+6. If marking it ready starts more checks, wait for those too, again in the background. The sign-offs are listed as passed checks already, so make sure CI's own checks have started before you wait. Show the summary now if you haven't yet. The work isn't done until they pass.
 
-When CI fails because of this PR, fix it, rerun the affected tests and push. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+**Signing off** shows on the PR what was done for its last commit, as one status per step. In one command, run this for each of `simplify`, `code-review`, `security-review`, `ui-review` and `local-checks`, and then `sign-off <sha> ready`, which marks the PR ready, or refuses when a step isn't done. Leave out `ready` when an **Ask** item has to be settled before review.
 
-Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when a local check or a CI check that runs on drafts failed or couldn't run. CI that skips drafts is no reason to leave it a draft.
+```
+~/.claude/skills/pr-ready/sign-off <sha> <step> done|failed|skipped '<outcome>'
+```
+
+- **`<sha>`:** the commit you pushed, not whatever the branch has now. When it refuses because there's a newer one, someone else pushed: stop and report.
+- **`done`:** it ran on this branch, passed, and its findings were handled. The outcome is short, such as "2 findings, both fixed". It's also done when there is nothing for it to look at: "No UI change", "No checks apply".
+- **`failed` or `skipped`:** the outcome is the reason. Skipped includes a step that couldn't run.
+- Everyone who can see the PR can read the outcomes, so don't mention private skills, lists or conversations.
+- Don't use `gh pr ready` instead. The exception is a repo where GitHub refuses the statuses because you lack write access: then use it when every step is done, and say so in the summary.
+
+When CI fails because of this PR, fix it, rerun the affected tests, and commit. Before pushing, invoke `code-review` with args `<level> <last pushed commit>..HEAD`, and repeat the security review or the UI review when the fix touches what they look at. The new commit has no statuses, so sign off again when CI passes, also when the PR was ready already; if `sign-off ready` refuses then, turn the PR back into a draft. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+
+Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, when a CI check that runs on drafts failed or couldn't run, or when `sign-off ready` refuses. CI that skips drafts is no reason to leave it a draft.
 
 ## 9. Summary
 

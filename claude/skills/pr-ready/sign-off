@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Usage: sign-off <commit> <step> done|failed|skipped <description>
+#        sign-off <commit> ready
+#
+# Shows on GitHub that a review step was done for the PR's last commit, as a
+# commit status. A status stays with its commit, so a later push starts without
+# any. The commit is the full SHA of the one that was reviewed: by now, the
+# branch may have newer ones.
+# `ready` marks the PR ready for review, but only when every step was done.
+set -euo pipefail
+
+steps=(simplify code-review security-review ui-review local-checks)
+
+usage() {
+	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
+	echo "steps: ${steps[*]}" >&2
+	exit 2
+}
+
+# Asks GitHub, as the PR may have a commit that wasn't fetched yet. Fails
+# without a PR, so the default branch is never signed off.
+require_last_commit() {
+	local commit=$1 pr_commit
+	if [ -n "$(git status --porcelain)" ]; then
+		echo "sign-off: commit your changes first, the PR doesn't have them" >&2
+		exit 1
+	fi
+	if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+		echo "sign-off: HEAD isn't $commit: push and review what is newer" >&2
+		exit 1
+	fi
+	pr_commit=$(gh pr view --json headRefOid --jq .headRefOid)
+	if [ "$commit" != "$pr_commit" ]; then
+		echo "sign-off: $commit isn't the last commit of the PR: push it, or review what was pushed since" >&2
+		exit 1
+	fi
+}
+
+sign_off() {
+	local commit=$1 step=$2 result=$3 description=$4 state
+	if [ -z "$description" ] || ! grep -qxF -- "$step" < <(printf '%s\n' "${steps[@]}"); then
+		usage
+	fi
+	case "$result" in
+		done) state=success ;;
+		failed) state=failure ;;
+		skipped)
+			state=failure
+			description="Skipped: $description"
+			;;
+		*) usage ;;
+	esac
+	if [ ${#description} -gt 140 ]; then
+		echo "sign-off: GitHub takes at most 140 characters, this is ${#description}" >&2
+		exit 1
+	fi
+	require_last_commit "$commit"
+
+	gh api --silent "repos/{owner}/{repo}/statuses/$commit" \
+		-f "state=$state" -f "context=signoff/$step" -f "description=$description"
+}
+
+mark_ready() {
+	local commit=$1 signed_off step missing=()
+	require_last_commit "$commit"
+	signed_off=$(gh api --paginate "repos/{owner}/{repo}/commits/$commit/status" \
+		--jq '.statuses[] | select(.state == "success") | .context')
+
+	for step in "${steps[@]}"; do
+		if ! grep -qxF "signoff/$step" <<<"$signed_off"; then
+			missing+=("$step")
+		fi
+	done
+	if [ ${#missing[@]} -gt 0 ]; then
+		echo "not signed off: ${missing[*]}" >&2
+		exit 1
+	fi
+	gh pr ready
+}
+
+if [ $# -eq 4 ]; then
+	sign_off "$@"
+elif [ $# -eq 2 ] && [ "$2" = ready ]; then
+	mark_ready "$1"
+else
+	usage
+fi
