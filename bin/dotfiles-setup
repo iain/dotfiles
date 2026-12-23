@@ -93,7 +93,9 @@ end
 # or logged out, and a private email reads as empty.
 def github_user_field(field)
   value = ""
-  value = `gh api user --jq .#{field} 2>/dev/null`.strip if installed?("gh")
+  if installed?("gh")
+    value = `gh api user --jq .#{field} 2>/dev/null`.strip
+  end
 
   if value.empty?
     nil
@@ -137,7 +139,9 @@ end
 # single source of truth); the rubocop MCP server is registered at user scope.
 # Each action is guarded by a presence check, so re-runs are no-ops.
 def setup_claude
-  install_claude unless installed?("claude")
+  unless installed?("claude")
+    install_claude
+  end
 
   settings = tracked_claude_settings
   apply_claude_settings(settings)
@@ -301,7 +305,9 @@ end
 # still shutting down.
 def sol_exited_within?(seconds)
   deadline = Time.now + seconds
-  sleep 0.1 while sol_running? && Time.now < deadline
+  while sol_running? && Time.now < deadline
+    sleep 0.1
+  end
   !sol_running?
 end
 

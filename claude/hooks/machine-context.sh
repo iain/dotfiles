@@ -8,4 +8,4 @@ short=$(hostname -s)
 ctx="You are running on the machine \"$name\" (hostname: $short, user: $USER). Trust this over any inferred signal — e.g. SSH key labels or repo contents — when reasoning about which machine you are on."
 
 jq -n --arg ctx "$ctx" \
-  '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
+	'{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
