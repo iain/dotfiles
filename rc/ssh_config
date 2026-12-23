@@ -30,6 +30,8 @@ Host *
   PubkeyAcceptedAlgorithms +ssh-mldsa44-ed25519*
   # One connection per host, reused by every session and git command for 10 minutes.
   # A new -L or -R needs `ssh -O exit <host>` first, or -o ControlPath=none.
+  # The connection stays in the background holding stderr, so a script that
+  # captures ssh's stderr waits for it to exit: use -o ControlPath=none there too.
   ControlMaster auto
   ControlPath ~/.ssh/cm-%C
   ControlPersist 10m

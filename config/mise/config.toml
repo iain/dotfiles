@@ -22,6 +22,8 @@ auto = true
 # tool would write otherwise. A base dir already set from outside wins over the
 # default: the work laptop's launchd puts data, state and cache under ~/dev, the
 # only place Defender excludes from scanning.
+#
+# Left out: npm_config_devdir (node-gyp), as npm warns about it on every command.
 [env]
 XDG_CONFIG_HOME          = "{{get_env(name='XDG_CONFIG_HOME', default=env.HOME ~ '/.config')}}"
 XDG_DATA_HOME            = "{{get_env(name='XDG_DATA_HOME', default=env.HOME ~ '/.local/share')}}"
