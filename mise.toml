@@ -19,7 +19,7 @@
 # screen lock, security updates), shared with coworkers. Where this file sets the
 # same key, it wins. Pinned to a commit: an include may add hooks and root-owned
 # files, so review a team change before bumping the SHA.
-include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=fb99c410ad49867b007af9dd49eac3aa3e4b27e8"]
+include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b8834944cd087d7baf64b2e8da5e1f6bf54b5480"]
 
 # Repositories other config links into, cloned before the dotfiles phase. With
 # no `ref`, an existing checkout is left at whatever commit it's on. The URL
