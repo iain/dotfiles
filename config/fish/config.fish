@@ -98,6 +98,17 @@ abbr -a sw      "git switch"
 abbr -a unstage "git restore --staged --"
 abbr -a up      "git pull"
 
+# Ruby commands run a project's binstub when there is one in ./bin.
+for name in bundle cucumber puma rails rake rspec rubocop sidekiq srb tapioca
+  function $name --inherit-variable name
+    if test -f ./bin/$name
+      ./bin/$name $argv
+    else
+      command $name $argv
+    end
+  end
+end
+
 # ruby abbreviations
 abbr -a b   "bundle"
 abbr -a be  "bundle exec"

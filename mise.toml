@@ -119,6 +119,7 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew:bats-core"       = "latest"   # bash test runner, for `mise run test`
 "brew:imagemagick"     = "latest"   # image manipulation toolkit
 "brew:jpegoptim"       = "latest"   # lossless JPEG optimizer
+"brew:silicon"         = "latest"   # code screenshots, used by vim-silicon
 "brew:ffmpeg"          = "latest"   # audio/video conversion (ActiveStorage previews)
 "brew:watch"           = "latest"   # run commands periodically
 # libraries
