@@ -33,6 +33,12 @@ STUB
 	echo "$REVIEWED" >"$PR_HEAD"
 }
 
+push_from_elsewhere() {
+	git commit --quiet --allow-empty -m "not reviewed"
+	git rev-parse HEAD >"$PR_HEAD"
+	git reset --quiet --hard HEAD~1
+}
+
 not_posted() {
 	run grep -F "/statuses/" "$GH_LOG"
 	[ "$status" -eq 1 ]
@@ -150,10 +156,9 @@ ready" ]
 	not_posted
 }
 
-# While waiting for CI, someone else can push, also from this checkout
+# While waiting for CI, someone else can push
 @test "sign-off refuses the reviewed commit when the PR has a newer one" {
-	git commit --quiet --allow-empty -m "not reviewed"
-	git rev-parse HEAD >"$PR_HEAD"
+	push_from_elsewhere
 	signed_off simplify code-review security-review ui-review local-checks
 
 	run sign-off "$REVIEWED" simplify done "No findings"
@@ -162,5 +167,15 @@ ready" ]
 	[ "$status" -eq 1 ]
 
 	[[ "$output" == *"isn't the last commit of the PR"* ]]
+	not_posted
+}
+
+@test "sign-off refuses when a newer commit isn't pushed" {
+	git commit --quiet --allow-empty -m "a fix that isn't pushed"
+
+	run sign-off "$REVIEWED" local-checks done "All pass"
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"push"* ]]
 	not_posted
 }

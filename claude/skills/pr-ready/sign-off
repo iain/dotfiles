@@ -25,6 +25,10 @@ require_last_commit() {
 		echo "sign-off: commit your changes first, the PR doesn't have them" >&2
 		exit 1
 	fi
+	if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+		echo "sign-off: HEAD isn't $commit: push and review what is newer" >&2
+		exit 1
+	fi
 	pr_commit=$(gh pr view --json headRefOid --jq .headRefOid)
 	if [ "$commit" != "$pr_commit" ]; then
 		echo "sign-off: $commit isn't the last commit of the PR: push it, or review what was pushed since" >&2
