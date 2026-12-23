@@ -3,7 +3,7 @@
 # machine a session is on. This is UI-only — the model never sees it (that is
 # what hooks/machine-context.sh is for); it exists purely to orient the human.
 #
-#   host  [profile]  repo[⧉wt]/subdir  branch  model·effort  tokens/window pct  $cost  [#pr] [⚡] [limits]
+#   host  repo[⧉wt]/subdir  branch  model·effort  tokens/window pct  $cost  [#pr] [⚡] [limits]
 #
 # (⧉ and # become Nerd Font glyphs, and the branch gains one, when
 # STATUSLINE_NERDFONT is set.)
@@ -20,16 +20,15 @@
 # UTF-8 so ${#s} and ${s:i:n} count characters, not bytes, for ⧉, ↑ and …
 LC_ALL=en_US.UTF-8
 
-input=$(cat)
-
-# One jq pass. Token counts are humanised there (121423 -> 121k, 1000000 -> 1M)
-# and cost is emitted as whole cents so bash never has to compare floats.
+# One jq pass over stdin. Token counts are humanised there (121423 -> 121k,
+# 1000000 -> 1M) and cost is emitted as whole cents so bash never has to compare
+# floats.
 #
 # Fields are joined with US (0x1f) rather than tab: `read` collapses runs of IFS
 # *whitespace*, so an empty tab-separated field would silently shift every field
 # after it. US is not whitespace, so empty fields survive.
 IFS=$'\x1f' read -r dir model effort used tokens size pct cents fast pr r5 r7 < <(
-	printf '%s' "$input" | jq -j '
+	jq -j '
     def human:
       if . == null then ""
       elif . >= 1000000 then (. / 1000000 * 10 | round / 10 | tostring) + "M"
@@ -75,17 +74,6 @@ fi
 # already enough to be worth noticing.
 context_warn_tokens=100000
 
-# Colour a percentage by how much headroom is left.
-heat() {
-	if [ "$1" -ge 80 ]; then
-		printf '%s' "$red"
-	elif [ "$1" -ge 50 ]; then
-		printf '%s' "$yellow"
-	else
-		printf '%s' "$green"
-	fi
-}
-
 # Context is warned on two axes: relative (the window is nearly full) and
 # absolute (the transcript is simply large).
 context_heat() {
@@ -101,10 +89,16 @@ context_heat() {
 
 # A usage window, dim while it is nothing to think about.
 window() {
-	local label=$1 p=$2 floor=$3 colour=$dim
+	local label=$1 p=$2 floor=$3 colour
 	[ -z "$p" ] && return
 	[ "$p" -lt "$floor" ] && return
-	[ "$p" -ge 50 ] && colour=$(heat "$p")
+	if [ "$p" -ge 80 ]; then
+		colour=$red
+	elif [ "$p" -ge 50 ]; then
+		colour=$yellow
+	else
+		colour=$dim
+	fi
 	add "$colour" "$label $p%"
 }
 

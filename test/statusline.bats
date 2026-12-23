@@ -80,6 +80,17 @@ context() {
 	[ "$(plain '{"rate_limits": {"five_hour": {"used_percentage": 3}, "seven_day": {"used_percentage": 50}}}')" = "m1  5h 3%  7d 50%" ]
 }
 
+# Usage: five_hour_limit <percentage>
+five_hour_limit() {
+	jq -n --argjson pct "$1" '{rate_limits: {five_hour: {used_percentage: $pct}}}'
+}
+
+@test "colours a usage limit as it fills up" {
+	[[ "$(statusline "$(five_hour_limit 49)")" == *$'\033[2m5h 49%'* ]]
+	[[ "$(statusline "$(five_hour_limit 50)")" == *$'\033[33m5h 50%'* ]]
+	[[ "$(statusline "$(five_hour_limit 80)")" == *$'\033[31m5h 80%'* ]]
+}
+
 @test "shows a directory outside a repository from home" {
 	mkdir -p "$HOME/notes/today"
 
