@@ -241,6 +241,19 @@ STUB
 	! grep -q 'off@market' "$CALLS"
 }
 
+# Claude keeps .claude.json somewhere else when it's set, even to ~/.claude.
+@test "runs Claude without a CLAUDE_CONFIG_DIR from the environment" {
+	stub_upgrade_tools
+	export CLAUDE_CONFIG_DIR=$HOME/elsewhere
+
+	run -0 "$REPO/bin/dotfiles-setup" claude
+	run -0 "$REPO/bin/dotfiles-setup" upgrade
+
+	grep -qx 'default claude plugin install one@market' "$CALLS"
+	grep -qx 'default claude plugin update one@market' "$CALLS"
+	! grep -q 'elsewhere claude' "$CALLS"
+}
+
 @test "upgrade updates vim-plug and the vim plugins" {
 	stub_upgrade_tools
 

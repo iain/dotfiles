@@ -2,11 +2,11 @@
 # frozen_string_literal: true
 
 # Per-machine setup that mise bootstrap's declarative sections can't express:
-# interactive git identity, fish local config, this machine's
-# signing key in allowed_signers, the read-only
-# commit-signing diagnostic, Claude settings, plugins and rubocop MCP, and
-# Sol's shortcuts and search engine. Driven by mise tasks (see mise.toml at the repo root); each
-# subcommand is idempotent and safe to re-run.
+# interactive git identity, fish local config, this machine's signing key in
+# allowed_signers, the read-only commit-signing diagnostic, Claude settings,
+# plugins and rubocop MCP, and Sol's shortcuts and search engine. Driven by mise
+# tasks (see mise.toml at the repo root); each subcommand is idempotent and safe
+# to re-run.
 #
 # Usage: dotfiles-setup <identity|claude|sol|signing|check-claude|all>
 #        dotfiles-setup upgrade [--dry-run]
@@ -26,12 +26,23 @@ HOME        = Pathname.new(Dir.home)
 CONFIG_DEST = HOME / ".config"
 CLAUDE_DEST = HOME / ".claude"
 
-# Each Claude profile's directory, with the CLAUDE_CONFIG_DIR that selects it.
-# The default profile runs with the variable unset: when it's set, even to
-# ~/.claude, Claude keeps .claude.json inside that dir instead of in $HOME.
-CLAUDE_PROFILES = {
-  CLAUDE_DEST => nil
-}.freeze
+ALLOWED_SIGNERS = CONFIG_SRC / "git" / "allowed_signers"
+
+# Claude has to run with this unset: when it's set, even to ~/.claude, Claude
+# keeps .claude.json inside that dir instead of in $HOME.
+ENV.delete("CLAUDE_CONFIG_DIR")
+
+def installed?(command)
+  system("command -v #{command} > /dev/null 2>&1")
+end
+
+def read_json(file)
+  if file.exist?
+    JSON.parse(file.read)
+  else
+    {}
+  end
+end
 
 def ask(question, default = nil)
   suffix = default ? " [#{default}]" : ""
@@ -96,7 +107,7 @@ end
 # or logged out, and a private email reads as empty.
 def github_user_field(field)
   value = ""
-  if system("command -v gh > /dev/null 2>&1")
+  if installed?("gh")
     value = `gh api user --jq .#{field} 2>/dev/null`.strip
   end
 
@@ -112,21 +123,29 @@ end
 def allow_signing_key
   signing_key = `git config --get user.signingkey`.strip
   email       = `git config --get user.email`.strip
-  key_path    = Pathname.new(signing_key.sub(/\A~/, Dir.home))
-  allowed     = CONFIG_SRC / "git" / "allowed_signers"
+  key_path    = expand_home(signing_key)
 
   if signing_key.empty? || email.empty? || !key_path.file?
-    puts "  skip #{allowed} (no signing key or email yet)"
+    puts "  skip #{ALLOWED_SIGNERS} (no signing key or email yet)"
   else
-    pubkey = key_path.read.split[0, 2].join(" ")
-    if allowed.read.include?(pubkey)
-      puts "  skip #{allowed} (signing key already allowed)"
+    pubkey = public_key(key_path)
+    if ALLOWED_SIGNERS.read.include?(pubkey)
+      puts "  skip #{ALLOWED_SIGNERS} (signing key already allowed)"
     else
       machine = `scutil --get LocalHostName`.strip
-      allowed.write("# #{machine}\n#{email} #{pubkey}\n", mode: "a")
-      puts "  added this machine's signing key to #{allowed}; commit it"
+      ALLOWED_SIGNERS.write("# #{machine}\n#{email} #{pubkey}\n", mode: "a")
+      puts "  added this machine's signing key to #{ALLOWED_SIGNERS}; commit it"
     end
   end
+end
+
+def expand_home(path)
+  Pathname.new(path.sub(/\A~/, Dir.home))
+end
+
+# The key's type and the key itself, without its comment.
+def public_key(key_path)
+  key_path.read.split[0, 2].join(" ")
 end
 
 # Reproduce the Claude plugin + MCP setup declared in claude/settings.json.
@@ -134,46 +153,43 @@ end
 # single source of truth); the rubocop MCP server is registered at user scope.
 # Each action is guarded by a presence check, so re-runs are no-ops.
 def setup_claude
-  if !system("command -v claude > /dev/null 2>&1")
+  if !installed?("claude")
     install_claude
   end
 
-  settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
-  CLAUDE_PROFILES.each do |dir, config_dir|
-    apply_claude_settings(dir, settings)
-    puts "Installing Claude plugins and MCP servers in #{dir}..."
-    env = { "CLAUDE_CONFIG_DIR" => config_dir }
-    install_claude_plugins(env, settings)
-    register_rubocop_mcp(env)
-  end
+  settings = tracked_claude_settings
+  apply_claude_settings(settings)
+  puts "Installing Claude plugins and MCP servers in #{CLAUDE_DEST}..."
+  install_claude_plugins(settings)
+  register_rubocop_mcp
 end
 
-# A profile's settings.json belongs to the machine: Claude writes its own
-# changes there (/config, /model, /auto-mode-setup) and each machine adds its
-# own settings. The tracked settings are merged in, winning where both set a
-# key, so they're the same everywhere without the tracked file drifting. It
-# used to be a link to the tracked file, which a rename replaces, and writing
-# a new file and renaming it never leaves Claude a half-written one to load.
-def apply_claude_settings(dir, tracked)
-  file = dir / "settings.json"
-  current = read_claude_settings(file)
+def tracked_claude_settings
+  JSON.parse((CLAUDE_SRC / "settings.json").read)
+end
+
+def enabled_plugins(settings)
+  settings.fetch("enabledPlugins", {}).select { |_ref, enabled| enabled }.keys
+end
+
+# ~/.claude/settings.json belongs to the machine: Claude writes its own changes
+# there (/config, /model, /auto-mode-setup) and each machine adds its own
+# settings. The tracked settings are merged in, winning where both set a key, so
+# they're the same everywhere without the tracked file drifting. It used to be a
+# link to the tracked file, which a rename replaces, and writing a new file and
+# renaming it never leaves Claude a half-written one to load.
+def apply_claude_settings(tracked)
+  file = CLAUDE_DEST / "settings.json"
+  current = read_json(file)
   desired = merge_settings(current, tracked)
   if desired == current && !file.symlink?
     puts "  skip #{file} (tracked settings already set)"
   else
-    FileUtils.mkdir_p(dir)
-    new_file = dir / "settings.json.new"
+    FileUtils.mkdir_p(CLAUDE_DEST)
+    new_file = CLAUDE_DEST / "settings.json.new"
     new_file.write("#{JSON.pretty_generate(desired)}\n")
     new_file.rename(file)
     puts "  set the tracked settings in #{file}"
-  end
-end
-
-def read_claude_settings(file)
-  if file.exist?
-    JSON.parse(file.read)
-  else
-    {}
   end
 end
 
@@ -196,8 +212,8 @@ def install_claude
   ENV["PATH"] = "#{HOME / ".local" / "bin"}:#{ENV.fetch("PATH")}"
 end
 
-def install_claude_plugins(env, settings)
-  known = IO.popen(env, %w[claude plugin marketplace list], err: File::NULL, &:read)
+def install_claude_plugins(settings)
+  known = IO.popen(%w[claude plugin marketplace list], err: File::NULL, &:read)
   settings.fetch("extraKnownMarketplaces", {}).each do |name, spec|
     repo = spec.dig("source", "repo")
     next unless repo
@@ -205,28 +221,30 @@ def install_claude_plugins(env, settings)
     if known.include?(name)
       puts "  skip marketplace #{name} (already known)"
     else
-      system(env, "claude", "plugin", "marketplace", "add", repo) || warn("  WARNING: could not add marketplace #{repo}")
+      system("claude", "plugin", "marketplace", "add", repo) || warn("  WARNING: could not add marketplace #{repo}")
     end
   end
 
-  installed = IO.popen(env, %w[claude plugin list], err: File::NULL, &:read)
-  settings.fetch("enabledPlugins", {}).each do |ref, enabled|
-    next unless enabled
-
+  installed = installed_claude_plugins
+  enabled_plugins(settings).each do |ref|
     if installed.include?(ref)
       puts "  skip plugin #{ref} (already installed)"
     else
-      system(env, "claude", "plugin", "install", ref) || warn("  WARNING: could not install plugin #{ref}")
+      system("claude", "plugin", "install", ref) || warn("  WARNING: could not install plugin #{ref}")
     end
   end
 end
 
-def register_rubocop_mcp(env)
+def installed_claude_plugins
+  IO.popen(%w[claude plugin list], err: File::NULL, &:read)
+end
+
+def register_rubocop_mcp
   rubocop_mcp = CLAUDE_DEST / "bin" / "rubocop-mcp"
-  if system(env, "claude mcp get rubocop > /dev/null 2>&1")
+  if system("claude mcp get rubocop > /dev/null 2>&1")
     puts "  skip mcp rubocop (already registered)"
   else
-    system(env, "claude", "mcp", "add", "--scope", "user", "rubocop", "--", rubocop_mcp.to_s) ||
+    system("claude", "mcp", "add", "--scope", "user", "rubocop", "--", rubocop_mcp.to_s) ||
       warn("  WARNING: could not register rubocop MCP server")
   end
 end
@@ -236,9 +254,12 @@ end
 # merged in instead. Sol only reads the file at launch and writes its in-memory
 # settings back on any change, so a running Sol is quit first and reopened after.
 # It also misses new links in its scripts folder, so those restart it too.
+#
+# The file is missing until Sol first runs. Writing it then also skips Sol's
+# onboarding, which only picks the global shortcut and gives a tour.
 def setup_sol
   config_file = CONFIG_DEST / "sol" / "config.json"
-  config = read_sol_config(config_file)
+  config = read_json(config_file)
   settings_missing = with_sol_settings(config) != config
   scripts_unseen = sol_scripts_newer_than_sol?
   if !settings_missing && !scripts_unseen
@@ -254,7 +275,7 @@ def setup_sol
     end
   end
   if settings_missing
-    config = with_sol_settings(read_sol_config(config_file))
+    config = with_sol_settings(read_json(config_file))
     FileUtils.mkdir_p(config_file.dirname)
     config_file.write(JSON.pretty_generate(config))
     puts "  set Sol's settings in #{config_file}"
@@ -304,16 +325,6 @@ def sol_exited_within?(seconds)
   !sol_running?
 end
 
-# Missing until Sol first runs. Writing it then also skips Sol's onboarding,
-# which only picks the global shortcut and gives a tour.
-def read_sol_config(config_file)
-  if config_file.exist?
-    JSON.parse(config_file.read)
-  else
-    {}
-  end
-end
-
 # Without a shortcuts map Sol uses its defaults, which already put the emoji
 # picker on ⌃⌘Space. A map replaces all of them, so one is never added.
 def with_sol_settings(config)
@@ -354,19 +365,18 @@ def check_signing
   if signing_key.empty?
     problems << "user.signingkey is not set."
   else
-    key_path = Pathname.new(signing_key.sub(/\A~/, Dir.home))
+    key_path = expand_home(signing_key)
     if key_path.file?
-      pubkey = key_path.read.split[0, 2].join(" ")
+      pubkey = public_key(key_path)
       email  = `git config --get user.email`.strip
 
-      allowed = CONFIG_SRC / "git" / "allowed_signers"
-      unless allowed.file? && allowed.read.include?(pubkey)
-        problems << "Signing key not in #{allowed}; your commits verify as untrusted locally.\n" \
+      unless ALLOWED_SIGNERS.file? && ALLOWED_SIGNERS.read.include?(pubkey)
+        problems << "Signing key not in #{ALLOWED_SIGNERS}; your commits verify as untrusted locally.\n" \
                     "    Fix: add this line to config/git/allowed_signers:\n" \
                     "      #{email} #{pubkey}"
       end
 
-      if system("command -v gh > /dev/null 2>&1") && system("gh auth status > /dev/null 2>&1")
+      if installed?("gh") && system("gh auth status > /dev/null 2>&1")
         login      = `gh api user --jq .login 2>/dev/null`.strip
         registered = `gh api users/#{login}/ssh_signing_keys --jq '.[].key' 2>/dev/null`
         unless registered.include?(pubkey)
@@ -392,10 +402,10 @@ end
 # behind. A skipped setup used to show up only as an error on every Claude
 # start.
 def check_claude
-  settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
+  settings = tracked_claude_settings
   problems = missing_claude_scripts(settings)
   problems.concat(changed_claude_settings(settings))
-  if system("command -v claude > /dev/null 2>&1")
+  if installed?("claude")
     problems.concat(missing_claude_plugins(settings))
   else
     problems << "Claude Code is not installed"
@@ -419,28 +429,25 @@ def missing_claude_scripts(settings)
   missing.map { |path| "#{path} is missing, but Claude's settings run it" }
 end
 
-# Tracked settings a profile no longer has, mostly changed with /config or
+# Tracked settings this machine no longer has, mostly changed with /config or
 # /model. Setup puts them back, so a change worth keeping goes into
 # claude/settings.json first.
 def changed_claude_settings(tracked)
-  CLAUDE_PROFILES.each_key.filter_map do |dir|
-    file = dir / "settings.json"
-    current = read_claude_settings(file)
-    desired = merge_settings(current, tracked)
-    changed = desired.keys.select { |key| desired[key] != current[key] }
-    if changed.any?
-      "#{file} differs from claude/settings.json in: #{changed.join(", ")}"
-    end
+  file = CLAUDE_DEST / "settings.json"
+  current = read_json(file)
+  desired = merge_settings(current, tracked)
+  changed = desired.keys.select { |key| desired[key] != current[key] }
+  if changed.any?
+    ["#{file} differs from claude/settings.json in: #{changed.join(", ")}"]
+  else
+    []
   end
 end
 
 def missing_claude_plugins(settings)
-  enabled = settings.fetch("enabledPlugins", {}).select { |_ref, on| on }.keys
-  CLAUDE_PROFILES.flat_map do |dir, config_dir|
-    installed = IO.popen({ "CLAUDE_CONFIG_DIR" => config_dir }, %w[claude plugin list], err: File::NULL, &:read)
-    missing = enabled.reject { |ref| installed.include?(ref) }
-    missing.map { |ref| "#{ref} is not installed in #{dir}" }
-  end
+  installed = installed_claude_plugins
+  missing = enabled_plugins(settings).reject { |ref| installed.include?(ref) }
+  missing.map { |ref| "#{ref} is not installed in #{CLAUDE_DEST}" }
 end
 
 def collect_commands(node, commands)
@@ -468,11 +475,11 @@ def upgrade(dry_run:)
 end
 
 # Runs a command that changes something, or in a dry run only says so.
-def change(dry_run, *command, failure:, env: {})
+def change(dry_run, *command, failure:)
   if dry_run
     puts "  would run: #{command.join(" ")}"
   else
-    system(env, *command) || warn("  WARNING: #{failure}")
+    system(*command) || warn("  WARNING: #{failure}")
   end
 end
 
@@ -511,16 +518,10 @@ end
 
 # Claude only loads updated plugins after a restart.
 def upgrade_claude_plugins(dry_run)
-  settings = JSON.parse((CLAUDE_SRC / "settings.json").read)
-  CLAUDE_PROFILES.each do |dir, config_dir|
-    puts "Updating Claude plugins in #{dir}..."
-    env = { "CLAUDE_CONFIG_DIR" => config_dir }
-    change(dry_run, "claude", "plugin", "marketplace", "update", env: env, failure: "could not update the marketplaces")
-    settings.fetch("enabledPlugins", {}).each do |ref, enabled|
-      if enabled
-        change(dry_run, "claude", "plugin", "update", ref, env: env, failure: "could not update plugin #{ref}")
-      end
-    end
+  puts "Updating Claude plugins in #{CLAUDE_DEST}..."
+  change(dry_run, "claude", "plugin", "marketplace", "update", failure: "could not update the marketplaces")
+  enabled_plugins(tracked_claude_settings).each do |ref|
+    change(dry_run, "claude", "plugin", "update", ref, failure: "could not update plugin #{ref}")
   end
 end
 
