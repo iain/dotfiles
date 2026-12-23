@@ -79,18 +79,19 @@ Then draft the PR title and description from the final diff against the base, fo
 Running this skill is the user's approval to push the branch, update the PR's title and description, put the sign-offs on it, and mark it ready. Don't ask again.
 
 1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
-2. Push, and update the title and description if they changed.
+2. Push, note the full SHA of the pushed commit, and update the title and description if they changed.
 3. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
 4. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime.
-5. When they pass, or when none run, sign off (below).
-6. If marking it ready starts more checks, wait for those too, again in the background. The sign-offs count as passed checks, so make sure CI's own checks have started before you wait. Show the summary now if you haven't yet. The work isn't done until they pass.
+5. When they pass, or when none run, sign off (below). `signoff/*` statuses from an earlier run are listed with the checks, but they say nothing about CI: leave them out, red ones too.
+6. If marking it ready starts more checks, wait for those too, again in the background. The sign-offs are listed as passed checks already, so make sure CI's own checks have started before you wait. Show the summary now if you haven't yet. The work isn't done until they pass.
 
-**Signing off** shows on the PR what was done for its last commit, as one status per step. In one command, run this for each of `simplify`, `code-review`, `security-review`, `ui-review` and `local-checks`, and then `sign-off ready`, which marks the PR ready, or refuses when a step isn't done:
+**Signing off** shows on the PR what was done for its last commit, as one status per step. In one command, run this for each of `simplify`, `code-review`, `security-review`, `ui-review` and `local-checks`, and then `sign-off <sha> ready`, which marks the PR ready, or refuses when a step isn't done. Leave out `ready` when an **Ask** item has to be settled before review.
 
 ```
-~/.claude/skills/pr-ready/sign-off <step> done|failed|skipped '<outcome>'
+~/.claude/skills/pr-ready/sign-off <sha> <step> done|failed|skipped '<outcome>'
 ```
 
+- **`<sha>`:** the commit you pushed, not whatever the branch has now. When it refuses because there's a newer one, someone else pushed: stop and report.
 - **`done`:** it ran on this branch, passed, and its findings were handled. The outcome is short, such as "2 findings, both fixed". It's also done when there is nothing for it to look at: "No UI change", "No checks apply".
 - **`failed` or `skipped`:** the outcome is the reason. Skipped includes a step that couldn't run.
 - Everyone who can see the PR can read the outcomes, so don't mention private skills, lists or conversations.

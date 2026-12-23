@@ -29,7 +29,8 @@ STUB
 	cd "$REPO"
 	git switch --quiet -c feature
 	git commit --quiet --allow-empty -m "a change"
-	git rev-parse HEAD >"$PR_HEAD"
+	REVIEWED=$(git rev-parse HEAD)
+	echo "$REVIEWED" >"$PR_HEAD"
 }
 
 not_posted() {
@@ -42,7 +43,7 @@ signed_off() {
 }
 
 @test "sign-off puts a green status on the pushed commit for a step that ran" {
-	run sign-off simplify done "No findings"
+	run sign-off "$REVIEWED" simplify done "No findings"
 
 	[ "$status" -eq 0 ]
 	grep -qxF "repos/{owner}/{repo}/statuses/$(git rev-parse HEAD)" "$GH_LOG"
@@ -53,7 +54,7 @@ signed_off() {
 
 # Green would hide it, and pending would keep `gh pr checks --watch` waiting.
 @test "sign-off puts a red status with the reason for a step that was skipped" {
-	run sign-off security-review skipped "Only the lockfile changed"
+	run sign-off "$REVIEWED" security-review skipped "Only the lockfile changed"
 
 	[ "$status" -eq 0 ]
 	grep -qxF "context=signoff/security-review" "$GH_LOG"
@@ -61,10 +62,11 @@ signed_off() {
 	grep -qxF "description=Skipped: Only the lockfile changed" "$GH_LOG"
 }
 
-@test "sign-off refuses a commit that isn't the PR's last one" {
+@test "sign-off refuses a commit that isn't pushed" {
 	git commit --quiet --allow-empty -m "not pushed"
+	REVIEWED=$(git rev-parse HEAD)
 
-	run sign-off simplify done "No findings"
+	run sign-off "$REVIEWED" simplify done "No findings"
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"isn't the last commit of the PR"* ]]
@@ -72,11 +74,11 @@ signed_off() {
 }
 
 @test "sign-off refuses an unknown step or result, or a missing description" {
-	run sign-off simplfy done "No findings"
+	run sign-off "$REVIEWED" simplfy done "No findings"
 	[ "$status" -eq 2 ]
-	run sign-off simplify skiped "No time"
+	run sign-off "$REVIEWED" simplify skiped "No time"
 	[ "$status" -eq 2 ]
-	run sign-off simplify done
+	run sign-off "$REVIEWED" simplify done
 	[ "$status" -eq 2 ]
 
 	[[ "$output" == *"usage: sign-off"* ]]
@@ -87,7 +89,7 @@ signed_off() {
 	signed_off simplify local-checks
 	echo "ui-review failure" >>"$STATUSES"
 
-	run sign-off ready
+	run sign-off "$REVIEWED" ready
 
 	[ "$status" -eq 1 ]
 	[ "$output" = "not signed off: code-review security-review ui-review" ]
@@ -99,7 +101,7 @@ signed_off() {
 @test "sign-off ready marks the PR ready when every step is signed off" {
 	signed_off simplify code-review security-review ui-review local-checks
 
-	run sign-off ready
+	run sign-off "$REVIEWED" ready
 
 	[ "$status" -eq 0 ]
 	[ "$(tail -2 "$GH_LOG")" = "pr
@@ -109,7 +111,7 @@ ready" ]
 @test "sign-off refuses a branch without a PR" {
 	rm "$PR_HEAD"
 
-	run sign-off simplify done "No findings"
+	run sign-off "$REVIEWED" simplify done "No findings"
 
 	[ "$status" -ne 0 ]
 	not_posted
@@ -118,7 +120,7 @@ ready" ]
 @test "sign-off refuses when changes aren't committed" {
 	touch fix
 
-	run sign-off local-checks done "All pass"
+	run sign-off "$REVIEWED" local-checks done "All pass"
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"commit"* ]]
@@ -126,7 +128,7 @@ ready" ]
 }
 
 @test "sign-off puts a red status for a step that failed" {
-	run sign-off local-checks failed "1 spec fails"
+	run sign-off "$REVIEWED" local-checks failed "1 spec fails"
 
 	[ "$status" -eq 0 ]
 	grep -qxF "state=failure" "$GH_LOG"
@@ -134,16 +136,31 @@ ready" ]
 }
 
 @test "sign-off refuses several steps in one argument" {
-	run sign-off "simplify code-review" done "No findings"
+	run sign-off "$REVIEWED" "simplify code-review" done "No findings"
 
 	[ "$status" -eq 2 ]
 	not_posted
 }
 
 @test "sign-off refuses a description that is too long for GitHub" {
-	run sign-off simplify skipped "$(printf '%0132d' 0)"
+	run sign-off "$REVIEWED" simplify skipped "$(printf '%0132d' 0)"
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"140"* ]]
+	not_posted
+}
+
+# While waiting for CI, someone else can push, also from this checkout
+@test "sign-off refuses the reviewed commit when the PR has a newer one" {
+	git commit --quiet --allow-empty -m "not reviewed"
+	git rev-parse HEAD >"$PR_HEAD"
+	signed_off simplify code-review security-review ui-review local-checks
+
+	run sign-off "$REVIEWED" simplify done "No findings"
+	[ "$status" -eq 1 ]
+	run sign-off "$REVIEWED" ready
+	[ "$status" -eq 1 ]
+
+	[[ "$output" == *"isn't the last commit of the PR"* ]]
 	not_posted
 }
