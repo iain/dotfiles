@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Usage: sign-off <step> done|skipped <description>
+#        sign-off check
+#
+# Shows on GitHub that a review step was done for the last commit, as a commit
+# status. A status stays with its commit, so a later push starts without any.
+# `check` fails and names the steps that aren't signed off as done.
+set -euo pipefail
+
+steps=(simplify code-review security-review local-checks)
+
+usage() {
+	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
+	echo "steps: ${steps[*]}" >&2
+	exit 2
+}
+
+pushed_commit() {
+	local commit
+	commit=$(git rev-parse HEAD)
+	if [ "$commit" != "$(git rev-parse '@{upstream}')" ]; then
+		echo "sign-off: push first, a status belongs to a commit on GitHub" >&2
+		exit 1
+	fi
+	echo "$commit"
+}
+
+sign_off() {
+	local step=$1 result=$2 description=$3 state commit
+	if [ -z "$description" ] || [[ " ${steps[*]} " != *" $step "* ]]; then
+		usage
+	fi
+	case "$result" in
+		done) state=success ;;
+		skipped)
+			state=failure
+			description="Skipped: $description"
+			;;
+		*) usage ;;
+	esac
+	commit=$(pushed_commit)
+
+	gh api --silent "repos/{owner}/{repo}/statuses/$commit" \
+		-f "state=$state" -f "context=signoff/$step" -f "description=$description"
+}
+
+check() {
+	local commit signed_off step missing=()
+	commit=$(pushed_commit)
+	signed_off=$(gh api --paginate "repos/{owner}/{repo}/commits/$commit/status" \
+		--jq '.statuses[] | select(.state == "success") | .context')
+
+	for step in "${steps[@]}"; do
+		if ! grep -qxF "signoff/$step" <<<"$signed_off"; then
+			missing+=("$step")
+		fi
+	done
+	if [ ${#missing[@]} -gt 0 ]; then
+		echo "not signed off: ${missing[*]}" >&2
+		exit 1
+	fi
+}
+
+if [ $# -eq 3 ]; then
+	sign_off "$@"
+elif [ "$*" = check ]; then
+	check
+else
+	usage
+fi
