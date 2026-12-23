@@ -112,8 +112,6 @@ if test -f ~/.config/fish/config.local.fish
   source ~/.config/fish/config.local.fish
 end
 
-test -e {$HOME}/.iterm2_shell_integration.fish ; and source {$HOME}/.iterm2_shell_integration.fish
-
 # mise should run last. Its [env] (config/mise/config.toml) exports the XDG and
 # tool storage locations, so everything that reads them lives in here too.
 if command -q mise

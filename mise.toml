@@ -47,9 +47,7 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=fb9
 "~/.editorconfig" = { source = "rc/editorconfig" }
 "~/.hushlogin"    = { source = "rc/hushlogin" }
 "~/.psqlrc"       = { source = "rc/psqlrc" }
-"~/.screenrc"     = { source = "rc/screenrc" }
 "~/.ssh/config"   = { source = "rc/ssh_config" }  # hosts stay in the untracked ~/.ssh/config.local
-"~/.tmux.conf"    = { source = "rc/tmux.conf" }
 "~/.vimrc"        = { source = "rc/vimrc" }
 # Docker only finds plugins here. ~/.docker/config.json could list Homebrew's
 # plugin dir instead, but it holds registry logins, so it can't be tracked.
@@ -74,9 +72,7 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew:fish"            = "latest"   # friendly interactive shell
 "brew:starship"        = "latest"   # cross-shell prompt
 "brew:direnv"          = "latest"   # per-directory environment variables
-"brew:tmux"            = "latest"   # terminal multiplexer
 "brew:worktrunk"       = "latest"   # git worktrees addressed by branch (wt)
-"brew:screen"          = "latest"   # macOS ships 4.00.03 (2006), which mangles truecolor
 "brew:zoxide"          = "latest"   # smarter cd with frecency
 # search & navigation
 "brew:bat"             = "latest"   # cat with syntax highlighting

@@ -12,7 +12,6 @@ This is one person's setup, so fork it instead of running the install script as 
 - `config/git/allowed_signers`: delete my keys, or your machine keeps trusting them. Your own key is added during setup.
 - `config/direnv/direnv.toml`: replace `~/iain` in the trusted prefixes.
 - `claude/settings.json`: review it, as it uses Claude's auto permission mode and turns on my plugins and remote control.
-- `config/iterm/` and `config/wezterm/`: delete them unless you use those terminals, and replace my hostnames and home path in the iTerm one.
 - `bin/dotfiles-setup`, its Sol settings: Kagi as web search, and Apple Mail and Calendar hidden (`SOL_HIDDEN_ITEMS`). `config/sol/scripts/calendar.applescript` opens Proton Mail's calendar, so delete it if you don't use Proton.
 
 **Expect these changes to your machine**, and preview them with `mise bootstrap -n`:
@@ -133,7 +132,6 @@ config/
   starship.toml       — prompt theme (single-line, Nerd Font icons)
   vim/                — modular vim config (auto-sourced via glob)
   bat/ fd/ ripgrep/ direnv/ tuicr/ — smaller tool configs
-  iterm/ wezterm/     — configs for terminals the bootstrap doesn't install
 rc/
   vimrc               — vim entry point (sources files from config/vim/)
   ssh_config          — → ~/.ssh/config: shared settings only, includes the untracked ~/.ssh/config.local
