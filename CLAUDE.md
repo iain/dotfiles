@@ -75,5 +75,5 @@ The supervisor runs as the user from the `dev.mise.pitchfork` LaunchAgent (`bin/
 
 - Commit messages: **short, imperative, title case** (e.g. `Add Pagination to Query Endpoint`). No bullet-point bodies unless a single sentence of context is genuinely needed.
 - Scripts in `bin/`, `claude/` and `install.sh` have bats tests in `test/`. Mise tasks longer than a line or two go in `mise-tasks/`, so shellcheck covers them.
-- CI runs the tests and linters without mise, as `mise.toml` includes a private repo. A new check must work without mise, and what it needs is installed in `.github/workflows/ci.yml`.
+- CI runs the tests (on macOS) and linters (on Linux) without mise, as `mise.toml` includes a private repo. A new check must work without mise, and what it needs is installed in `.github/workflows/ci.yml`.
 - Git commits are signed with SSH.
