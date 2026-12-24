@@ -1,14 +1,14 @@
 ---
 name: pr-ready
 description: Take the current branch's PR from "works" to "ready for review" by simplifying, reviewing, triaging, fixing, re-checking, and updating the description, then push it and mark it ready. Use only when the user asks for it, or when the follow-ups skill is doing a follow-up the user chose
-argument-hint: "[review level, default high]"
+argument-hint: "[review level, default depends on the change]"
 ---
 
 Make the current branch's pull request ready for review.
 
 Arguments: $ARGUMENTS
 
-The review level is the argument if one is given (`low`, `medium`, `high`, `xhigh`), otherwise `high`.
+The review level is the argument if one is given (`low`, `medium`, `high`, `xhigh`). Otherwise it's `high`, or `medium` when the change is small and low-risk. A change to authentication, permissions, syncing, stored data, migrations or concurrency is never low-risk, however small. When in doubt, use `high`. Say which level you chose and why.
 
 The repo's own instructions (`CLAUDE.md`, docs) decide the check commands, commit style, test approach and PR description format. This skill only decides the order of work.
 
@@ -30,7 +30,7 @@ Invoke `simplify` with the range `origin/<base>...HEAD` as its args. Without a r
 Collect findings from all of these without editing any files until every one has finished:
 
 - `code-review` with args `<level> --include-nits --include-pre-existing --max-findings=all`. Add the range `origin/<base>...HEAD` when the base isn't the default branch. Never pass `--fix`: fixes need triage and the context of this conversation.
-- `security-review`.
+- `security-review`, unless the PR only changes tests or docs. CI workflows, scripts, configuration and dependencies aren't docs.
 - **For a UI change:** `impeccable:impeccable` with args `critique <changed surface>`, and again with `audit <changed surface>`. Look at the running app at phone and desktop width, and exercise the changed flow. Limit findings to what this PR changes.
 
 A review may run in the background. Wait for its result. If one fails or can't run, say so in the summary rather than counting it as clean.
@@ -48,7 +48,7 @@ Merge everything into one list, joining findings that share a cause. Then read t
 
 Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise it's a follow-up. A pre-existing nit, or one without a concrete failure, is a reject.
 
-Invoke `follow-ups` with `add` for the follow-ups, the rejected pre-existing problems that aren't nits, with the reason, and what was learned about entries already on the list. Set a follow-up that touches code this PR changes to `waiting for` this PR. Don't start on any of them here.
+Invoke `follow-ups` with `add` for the follow-ups, the rejected pre-existing problems that aren't nits, with the reason, and what was learned about entries already on the list. Set a follow-up that touches code this PR changes to `waiting for #<n>`, with this PR's number. Don't start on any of them here.
 
 Show the list with its decisions, then carry on. Hold the **Ask** items for the summary unless other fixes depend on the answer; in that case ask now.
 
@@ -92,7 +92,7 @@ Running this skill is the user's approval to push the branch, update the PR's ti
 ```
 
 - **`<sha>`:** the commit you pushed, not whatever the branch has now. When it refuses because there's a newer one, someone else pushed: stop and report.
-- **`done`:** it ran on this branch, passed, and its findings were handled. The outcome is short, such as "2 findings, both fixed". It's also done when there is nothing for it to look at: "No UI change", "No checks apply".
+- **`done`:** it ran on this branch, passed, and its findings were handled. The outcome is short, such as "2 findings, both fixed". It's also done when there is nothing for it to look at: "No UI change", "No checks apply", "Only tests changed".
 - **`failed` or `skipped`:** the outcome is the reason. Skipped includes a step that couldn't run.
 - Everyone who can see the PR can read the outcomes, so don't mention private skills, lists or conversations.
 - Don't use `gh pr ready` instead. The exception is a repo where GitHub refuses the statuses because you lack write access: then use it when every step is done, and say so in the summary.
@@ -109,7 +109,7 @@ CI can take a while, so show this as soon as the branch is pushed and you're wai
 - **Fixed:** one line per root cause
 - **Rejected:** one line each, with the reason
 - **Still open:** known gaps this PR leaves
-- **Follow-ups:** only the entries this run added or changed, one line each, most harmful first, with how it goes wrong, and for a changed one what changed. Then count the other open and waiting entries in one line, such as "+12 more already on the list"
+- **Follow-ups:** only the entries this run added or changed, grouped by topic, one line each, most harmful first, with how it goes wrong, and for a changed one what changed. Then count the other open and waiting entries in one line, such as "+12 more already on the list"
 - **Your call:** the **Ask** items
 - **Checks:** what ran locally, what CI ran, the results, and anything neither of them covered
 
@@ -118,4 +118,4 @@ When CI is done, follow up:
 - **It passed without changes:** one or two lines with the final status and the PR link. Don't repeat the summary.
 - **It failed and you fixed something, or you stopped:** show the summary again, updated, starting with what failed in CI, the cause and what you changed. While CI runs again after a fix, one line on what failed and what you pushed is enough.
 
-When the list has open entries, end the first summary by asking which to do: the ones shown, all of them, or a choice from the full list, which you show only when asked. Then invoke `follow-ups` with `do` and the chosen ones. When this PR is itself a follow-up that `follow-ups` is doing, don't ask: go back to its next step.
+When the list has open entries, end the first summary by asking which topics to do: the ones shown, all of them, or a choice from the full list, which you show only when asked. Then invoke `follow-ups` with `do` and the chosen topics. When this PR is itself a follow-up that `follow-ups` is doing, don't ask: go back to its next step.
