@@ -149,6 +149,9 @@ if command -q mise
   end
   # pnpm end
 
+  # Programs installed with `cargo install`. Last, so mise's tools win.
+  fish_add_path --global --append --path $CARGO_HOME/bin
+
   # Claude Code snapshots PATH from this shell and runs its commands under zsh
   # with that snapshot. mise's activate hook only repositions PATH at the
   # interactive prompt, which never fires there — leaving the shims dir after
