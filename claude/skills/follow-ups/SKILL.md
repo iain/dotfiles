@@ -44,7 +44,9 @@ Run `snag sync`, then `snag list --all --json`. List the open and waiting entrie
 
 Only add a real problem with a concrete way it goes wrong, or something the user asked for. A vague worry or a matter of taste doesn't go on the list.
 
-A problem that's already in `snag list --all`, in any status, isn't new: add what was learned to its text. Put a new one under an existing topic when it fits there, otherwise under a new topic. Write down what's known, so a session that knows nothing about this one can start from it, and mark what's a hunch.
+A problem that's already in `snag list --all`, in any status, isn't new: add what was learned to its text. Put a new one under an existing topic when it fits there, otherwise under a new topic. A problem in another project goes on that project's list: use `snag -C <path of its checkout>` for every command, `snag list --all` included, with file paths relative to that repo. If you don't know where its checkout is, ask.
+
+Write down what's known, so a session that knows nothing about this one can start from it, and mark what's a hunch.
 
 Adding by itself never starts the work: only a session that is doing a topic picks up what fits, by the rules below. Report which entries were added or changed, and how many other open and waiting ones there are, then carry on with what you were doing.
 
