@@ -27,12 +27,21 @@ Manage the repo's follow-ups: $ARGUMENTS
 Each entry has:
 
 - a title, the files involved, where it was found, such as a PR, and a text that says how it goes wrong
-- a topic: a short name shared by the entries that fit together
+- a topic: the part of the project it's about
 - a status: `open`, `waiting` (for `#<n>`, when it touches code that unmerged PR changes, for a date, or for something else, such as "a decision from the user: …"), `parked` (the user doesn't want it done now), `in-progress`, `pr`, or `rejected`
 
 `snag add` takes `--waiting-for`, `--parked` or `--rejected` for an entry that doesn't start out open. For any other change, such as another topic, more text, or a new status for an existing entry, edit its file: `waiting` needs a `waiting-for` field, `parked` and `rejected` a `reason`. When you set one back to `open`, remove the fields of its old status.
 
-An entry is one problem, or several with the same cause, so that one status is true for all of it. Entries **fit together** when they have the same cause, or are about the same behaviour in the same code. The same area of the app isn't enough: "sync" is too broad, "the sync cache after switching workspaces" is a topic.
+An entry is one problem, or several with the same cause, so that one status is true for all of it.
+
+Topics keep the list easy to scan, so a topic that only ever has one entry isn't much use:
+
+- Name the part of the project, not the problem or the task: "sync queue", not "the queue and a server error". What goes wrong belongs in the title.
+- Use one to three words, without "the" or a verb.
+- Pick a name the next entry could share too. If you can't imagine a second one, it's too narrow.
+- Use an existing topic when one fits, and split it only when it gets too long to scan.
+
+A topic is usually more than one PR. Entries **fit together** in a PR when they have the same cause, or are about the same behaviour in the same code.
 
 Other sessions write to the list too, so read an entry again right before you edit its file. Join entries that turn out to be the same problem, and split one whose parts end up in different PRs. Keep the rejected ones, so they aren't argued again.
 
@@ -65,8 +74,8 @@ Only do topics the user chose, or single entries if they chose those. If it isn'
 Do one PR at a time, the most harmful topic first.
 
 1. Run `snag sync` and read the topic's entries again. Only the `open` ones can be done: the others are taken by another session, or still waiting.
-2. Choose what goes in this PR: the entries that make sense under one honest PR title and that a reviewer can take in at once, as a squash merge is reviewed and reverted as a whole. The rest of the topic goes in a next PR. An entry that needs its own deploy or has a risky migration always gets its own PR.
-3. When they touch code that an unmerged PR changes, including the PR you just finished, set them to `waiting` for `#<n>` and go on to the next topic. Don't stack branches.
+2. Choose what goes in this PR: entries of the topic that fit together, make sense under one honest PR title, and that a reviewer can take in at once, as a squash merge is reviewed and reverted as a whole. The rest of the topic goes in a next PR. An entry that needs its own deploy or has a risky migration always gets its own PR.
+3. When they touch code that an unmerged PR changes, including the PR you just finished, set them to `waiting` for `#<n>` and go on with the other entries, or the next topic. Don't stack branches.
 4. Start a new branch from the fetched default branch, in the same checkout: `git fetch origin`, then `git switch --no-track -c <branch> origin/<default>`. Skip this if the worktree was just made for it. Before switching, roll back the migrations the previous branch added to the development database, unless its PR is merged. After switching, update what the repo needs, such as dependencies, migrations and running servers.
 5. Claim the entries with `snag take <n>…`. If it refuses, another session was faster or an entry isn't open any more: choose again.
 6. Check that each problem still exists there. If one doesn't, remove its entry with `snag done <n>` and say so.
@@ -79,10 +88,10 @@ Do one PR at a time, the most harmful topic first.
 
 They go on the list, and then the rules below say when they're done. Claim one with `snag take` when you start on it.
 
-- **It fits this PR's topic, and `pr-ready` hasn't started:** do it in this PR, if there's room by the rule in step 2.
-- **It fits, but `pr-ready` has started or there's no room:** it goes in the next PR on this topic. Otherwise the review never ends. Problems this PR causes or makes worse are still fixed in it.
-- **It fits another chosen topic:** it's done with that topic.
-- **It fits none of them:** if the user chose all, its topic joins the end of the queue. If they chose some, it stays on the list.
+- **It fits together with this PR's entries, and `pr-ready` hasn't started:** do it in this PR, if there's room by the rule in step 2.
+- **It has the same topic, but doesn't fit in this PR, or `pr-ready` has started:** it goes in a next PR on this topic. Otherwise the review never ends. Problems this PR causes or makes worse are still fixed in it.
+- **It belongs to another chosen topic:** it's done with that topic.
+- **It belongs to none of them:** if the user chose all, its topic joins the end of the queue. If they chose some, it stays on the list.
 
 ### Finish
 
