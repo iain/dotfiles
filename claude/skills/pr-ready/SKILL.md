@@ -37,7 +37,7 @@ A review may run in the background. Wait for its result. If one fails or can't r
 
 ## 4. Triage
 
-Merge everything into one list, joining findings that share a cause. Then read the repo's follow-up list, whose path `~/.claude/skills/follow-ups/follow-ups-list` prints: a finding that's already on it, in any status, isn't new. Leave it out of the triage, unless this PR makes it worse, and only pass on what this review learned about it. Check each remaining finding against the code before believing it, then decide:
+Merge everything into one list, joining findings that share a cause. Then read the repo's follow-up list with `snag list --all --json`: a finding that's already on it, in any status, isn't new. Leave it out of the triage, unless this PR makes it worse, and only pass on what this review learned about it. Check each remaining finding against the code before believing it, then decide:
 
 | Decision | When |
 | --- | --- |
@@ -48,7 +48,7 @@ Merge everything into one list, joining findings that share a cause. Then read t
 
 Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise it's a follow-up. A pre-existing nit, or one without a concrete failure, is a reject.
 
-Invoke `follow-ups` with `add` for the follow-ups, the rejected pre-existing problems that aren't nits, with the reason, and what was learned about entries already on the list. Set a follow-up that touches code this PR changes to `waiting for #<n>`, with this PR's number. Don't start on any of them here.
+Invoke `follow-ups` with `add` for the follow-ups, the rejected pre-existing problems that aren't nits, with the reason, and what was learned about entries already on the list. Set a follow-up that touches code this PR changes to `waiting` for `#<n>`, with this PR's number. Don't start on any of them here.
 
 Show the list with its decisions, then carry on. Hold the **Ask** items for the summary unless other fixes depend on the answer; in that case ask now.
 
