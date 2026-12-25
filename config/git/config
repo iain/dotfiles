@@ -89,5 +89,8 @@
 [hook "hk-pre-commit"]
   command = test \"${HK:-1}\" = \"0\" || ${XDG_DATA_HOME:-$HOME/.local/share}/mise/installs/hk/latest/hk run pre-commit --from-hook \"$@\"
   event = pre-commit
+[hook "hk-commit-msg"]
+  command = test \"${HK:-1}\" = \"0\" || ${XDG_DATA_HOME:-$HOME/.local/share}/mise/installs/hk/latest/hk run commit-msg --from-hook \"$@\"
+  event = commit-msg
 [diff "sops"]
   textconv = sops --input-type yaml --decrypt
