@@ -18,7 +18,7 @@ Manage the repo's follow-ups: $ARGUMENTS
 | Command | What it does |
 | --- | --- |
 | `snag list` | The list by topic; `--all` includes the rejected ones, `--json` has every field and the text |
-| `snag list <n>` | Everything about one entry, and the path of its file |
+| `snag show <n>` | Everything about one entry, and the path of its file; `--field path` prints only the path |
 | `snag add "<title>" --topic "<topic>" --file <path> --found "<where>" --body -` | Adds an entry, with the text from stdin (a quoted heredoc), and prints its number |
 | `snag take <n>…` | Claims open entries for the current branch, all or none |
 | `snag sync` | Catches up with GitHub: finds the PR of a taken entry, removes merged ones, and opens entries whose PR was closed or whose wait is over |
