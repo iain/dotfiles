@@ -6,6 +6,13 @@ fish_add_path $HOME/.local/bin
 fish_add_path /Applications/MacVim.app/Contents/bin
 fish_add_path /opt/homebrew/opt/libpq/bin
 
+# Rex points this at the agent of the client that opened the tab, which is gone
+# once that client disconnects. Without an agent git can't sign commits, so use
+# Apple's instead. Its path changes, so ask launchd.
+if not test -S "$SSH_AUTH_SOCK"
+  set -gx SSH_AUTH_SOCK (launchctl print gui/(id -u)/com.openssh.ssh-agent | string match -rg 'SSH_AUTH_SOCK => (.*)' | head -1)
+end
+
 if status is-interactive
   # Commands to run in interactive sessions can go here
   set -g fish_greeting
