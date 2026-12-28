@@ -28,6 +28,8 @@ Follow the project's own conventions for commit messages, PR titles and PR descr
 
 When a skill or command reports follow-ups (problems that get their own PR, such as the **Follow-ups** list of `/pr-check --deep`), invoke the `follow-ups` skill with `add` for them before the final report, without asking. This replaces an offer to file them as tickets; file a ticket only when I ask. The session that writes the report does this, not its subagents.
 
+Incident follow-ups are the exception: they're the team's, so propose Linear tickets as `incident-report` says.
+
 The list and the skill are mine alone, and colleagues don't have them. Never mention either in anything they can see: the project's files and skills, commits, PR descriptions and comments, tickets. If the project's skill puts the follow-ups themselves in a PR comment, still do that.
 
 ## Rewriting history
