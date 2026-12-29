@@ -71,7 +71,6 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 # shell
 "brew:fish"            = "latest"   # friendly interactive shell
 "brew:starship"        = "latest"   # cross-shell prompt
-"brew:direnv"          = "latest"   # per-directory environment variables
 "brew:worktrunk"       = "latest"   # git worktrees addressed by branch (wt)
 "brew:zoxide"          = "latest"   # smarter cd with frecency
 # search & navigation

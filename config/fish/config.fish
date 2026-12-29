@@ -68,10 +68,6 @@ if command -q fzf
   fzf --fish | source
 end
 
-if command -q direnv
-  direnv hook fish | source
-end
-
 if [ -f /opt/homebrew/opt/postgresql@18/bin/psql ]
   fish_add_path "/opt/homebrew/opt/postgresql@18/bin"
   set -gx LDFLAGS "-L/opt/homebrew/opt/postgresql@18/lib"
