@@ -394,10 +394,14 @@ hotkeyOCRModifiers = 768
 hotkeyHistoryKeyCode = 18
 hotkeyHistoryModifiers = 768
 # A trimmed toolbar, by AnnotationTool raw value: arrow, rectangle, marker,
-# text, number, censor, crop and spotlight. Actions: pin, OCR, auto-redact and
-# scrolling capture; upload is off, so nothing goes to a public image host.
+# text, number, censor, crop and spotlight. Actions: pin, OCR and auto-redact;
+# upload is off, so nothing goes to a public image host, and so is scrolling
+# capture, which needs the System & App Protection Override permission.
 enabledTools = [2, 3, 6, 7, 8, 9, 15, 18]
-enabledActions = [1002, 1003, 1006, 1010]
+enabledActions = [1002, 1003, 1006]
+# Snap to whole windows (0). Snapping to elements inside them (1) needs that
+# permission too; Tab during a capture cycles window, off, element.
+captureSnapMode = 0
 
 # ── macOS: the non-declarative extras (chflags, a HOME-expanded path with a
 #    prerequisite mkdir, and the app restarts). Runs on every bootstrap, after
