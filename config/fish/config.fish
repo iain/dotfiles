@@ -132,9 +132,6 @@ if command -q mise
   set -gx MISE_EXPERIMENTAL "1"
   mise activate fish | source
   # pitchfork activate fish | source
-  if command -q fnox
-    fnox activate fish | source
-  end
   abbr -a pf "pitchfork"
   # Restart the supervisor through its LaunchAgent, e.g. after upgrading
   # pitchfork; `pitchfork supervisor start --force` would replace it with a copy

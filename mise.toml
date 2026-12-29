@@ -64,7 +64,7 @@ description = "Install Homebrew if it's missing"
 run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
 
 # Homebrew packages. Formulae use `brew:`, casks and fonts use `brew-cask:`.
-# Languages (ruby, node, …) and jdx's own CLIs (hk, pitchfork, aube, fnox) are
+# Languages (ruby, node, …) and jdx's own CLIs (hk, pitchfork, aube) are
 # pinned in config/mise/config.toml, and mise itself installs from
 # https://mise.run — a brewed mise can't `mise self-update`.
 [bootstrap.packages]
