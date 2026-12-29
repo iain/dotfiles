@@ -3,7 +3,6 @@ add_newline = false
 format = """
 $username\
 $hostname\
-${custom.rex_remote}\
 $localip\
 $shlvl\
 $directory\
@@ -47,28 +46,16 @@ ahead = '↑'
 diverged = '↕'
 behind = '↓'
 
-# Privileged shells render as a "user@host" badge: amber background, black text
-# (red for root). username + hostname share one continuous block (no " in ").
-# Both modules appear only on SSH or under sudo, never on a plain local shell.
+# Every prompt names its machine, as a pane can't tell where it's viewed from:
+# one Rex session can be open on several Macs at once. The user only joins it
+# when it isn't the usual one: "m5", "deploy@m5", or "root@m5" in red.
 [username]
 style_user = "fg:black bg:#F9AD26"
 style_root = "fg:black bg:red"
-format = '[$user]($style)'
+format = '([$user@]($style))'
+aliases = { iain = "" }
 
 [hostname]
-# Not ssh_only: also show under sudo (SUDO_USER) so root sees user@host too.
-# detect_env_vars gates it to exactly SSH / sudo — never a plain local prompt.
 ssh_only = false
-detect_env_vars = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "SUDO_USER"]
 style = "fg:black bg:#F9AD26"
-format = '[@$hostname ]($style) '
-
-# A Rex app on another machine is invisible to the SSH vars: panes are
-# children of the Rex server. rex-remote-viewer finds it among the clients
-# viewing this pane's session.
-[custom.rex_remote]
-shell = ["sh"]
-when = '[ -n "$REX_BLOCK" ] && [ -z "$SSH_CONNECTION" ] && [ -z "$SUDO_USER" ] && rex-remote-viewer'
-command = 'echo "$USER@$(hostname -s)"'
-style = "fg:black bg:#F9AD26"
-format = '[$output ]($style) '
+format = '[$hostname ]($style) '
