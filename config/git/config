@@ -94,3 +94,8 @@
   event = commit-msg
 [diff "sops"]
   textconv = sops --input-type yaml --decrypt
+[filter "lfs"]
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
