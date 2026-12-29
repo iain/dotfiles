@@ -27,8 +27,11 @@ LC_ALL=en_US.UTF-8
 # Fields are joined with US (0x1f) rather than tab: `read` collapses runs of IFS
 # *whitespace*, so an empty tab-separated field would silently shift every field
 # after it. US is not whitespace, so empty fields survive.
+#
+# This is the jq of macOS, as the one on PATH can be a mise shim, which adds
+# almost 80 ms to every redraw.
 IFS=$'\x1f' read -r dir model effort used tokens size pct cents fast pr r5 r7 < <(
-	jq -j '
+	/usr/bin/jq -j '
     def human:
       if . == null then ""
       elif . >= 1000000 then (. / 1000000 * 10 | round / 10 | tostring) + "M"

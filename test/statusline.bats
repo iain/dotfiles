@@ -161,3 +161,10 @@ five_hour_limit() {
 
 	[ "$(plain "$(in_dir "$HOME/app")")" = "m1  app  main" ]
 }
+
+@test "doesn't use a jq shim on PATH, which is slow" {
+	printf '#!/bin/sh\nexit 1\n' >"$BATS_TEST_TMPDIR/stubs/jq"
+	chmod +x "$BATS_TEST_TMPDIR/stubs/jq"
+
+	[ "$(plain '{"model": {"display_name": "Opus"}}')" = "m1  Opus" ]
+}
