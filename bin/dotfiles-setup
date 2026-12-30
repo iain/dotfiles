@@ -382,11 +382,12 @@ SET_ICON = <<~JAVASCRIPT
 JAVASCRIPT
 
 # An update of the herdr app replaces the whole app, custom icon included, so
-# this puts it back. macOS keeps a custom icon in a file named "Icon\r".
+# this puts it back. It also replaces an icon from before the last change to the
+# Spectral one.
 def set_herdr_icon
   if !HERDR_APP.exist?
     puts "  skip the herdr app's icon (#{HERDR_APP} isn't installed)"
-  elsif (HERDR_APP / "Icon\r").exist?
+  elsif herdr_icon_current?
     puts "  skip the herdr app's icon (already set)"
   else
     result = IO.popen(["osascript", "-l", "JavaScript", "-e", SET_ICON, HERDR_ICON.to_s, HERDR_APP.to_s], &:read)
@@ -396,6 +397,12 @@ def set_herdr_icon
       warn "  WARNING: could not set the icon of #{HERDR_APP} to #{HERDR_ICON}"
     end
   end
+end
+
+# macOS keeps a custom icon in a file named "Icon\r".
+def herdr_icon_current?
+  custom_icon = HERDR_APP / "Icon\r"
+  custom_icon.exist? && HERDR_ICON.exist? && custom_icon.mtime >= HERDR_ICON.mtime
 end
 
 # Read-only check of the commit-signing chain. A new machine typically signs

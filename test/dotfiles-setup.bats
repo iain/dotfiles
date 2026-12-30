@@ -474,6 +474,15 @@ stub_herdr_app() {
 	[ ! -s "$CALLS" ]
 }
 
+@test "herdr replaces a custom icon that's older than the Spectral one" {
+	stub_herdr_app
+	touch -t 202601010000 "$HERDR_APP/Icon"$'\r'
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ -s "$CALLS" ]
+}
+
 @test "herdr doesn't set an icon when the app isn't installed" {
 	stub_herdr_app
 	rmdir "$HERDR_APP"
