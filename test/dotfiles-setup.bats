@@ -438,6 +438,24 @@ open -a Sol' ]
 	[ "$(json_key "$HOME/.config/herdr-app/settings.json" worktrees)" = '{"directory":"~/Code/worktrees"}' ]
 }
 
+@test "herdr opens the worktree dialog with a shortcut, keeping the others" {
+	mkdir -p "$HOME/.config/herdr-app"
+	echo '{"global": {"cmd-t": "tab.new"}, "terminal": {"cmd-c": "terminal.copy"}}' >"$HOME/.config/herdr-app/keys.json"
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ "$(json_key "$HOME/.config/herdr-app/keys.json" global)" = '{"cmd-t":"tab.new","cmd-shift-g":"mod.open:wt"}' ]
+	[ "$(json_key "$HOME/.config/herdr-app/keys.json" terminal)" = '{"cmd-c":"terminal.copy"}' ]
+}
+
+# The app only writes its default shortcuts when there's no file yet.
+@test "herdr leaves the shortcuts to the app until it has run" {
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ ! -e "$HOME/.config/herdr-app/keys.json" ]
+	[[ "$output" == *"run \`mise run setup-herdr\` again"* ]]
+}
+
 @test "herdr writes its settings before the app first runs" {
 	run -0 "$REPO/bin/dotfiles-setup" herdr
 

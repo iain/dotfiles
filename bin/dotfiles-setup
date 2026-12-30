@@ -351,22 +351,38 @@ HERDR_SETTINGS = {
   "telemetry" => false
 }.freeze
 
+# The mod is linked from the herdr-wt repo (see [dotfiles] in mise.toml).
+HERDR_KEYS = { "global" => { "cmd-shift-g" => "mod.open:wt" } }.freeze
+
 def setup_herdr
-  apply_herdr_settings
+  merge_herdr_file("settings.json", HERDR_SETTINGS)
+  add_herdr_keys
   set_herdr_icon
 end
 
-# The herdr app writes its own changes to settings.json, so the file is the
-# machine's own and these settings are merged in. A running app picks them up.
-def apply_herdr_settings
-  file = CONFIG_DEST / "herdr-app" / "settings.json"
+# The app only writes its default shortcuts when there's no keys.json, so
+# creating one here would leave it without them. Once the file is edited, the app
+# no longer adds the new default shortcuts of an update to it.
+def add_herdr_keys
+  file = CONFIG_DEST / "herdr-app" / "keys.json"
+  if file.exist?
+    merge_herdr_file("keys.json", HERDR_KEYS)
+  else
+    puts "  skip #{file} (start the herdr app, then run `mise run setup-herdr` again)"
+  end
+end
+
+# The herdr app writes its own changes to these files, so they're the machine's
+# own and the tracked part is merged in. A running app picks it up.
+def merge_herdr_file(name, tracked)
+  file = CONFIG_DEST / "herdr-app" / name
   current = read_json(file)
-  desired = merge_settings(current, HERDR_SETTINGS)
+  desired = merge_settings(current, tracked)
   if desired == current
-    puts "  skip #{file} (settings already set)"
+    puts "  skip #{file} (already set)"
   else
     replace_json(file, desired)
-    puts "  set the herdr app's settings in #{file}"
+    puts "  set the herdr app's #{name} in #{file}"
   end
 end
 
