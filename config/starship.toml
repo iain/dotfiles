@@ -1,6 +1,7 @@
 add_newline = false
 
 format = """
+${env_var.HC_TERMINAL_ID}\
 $username\
 $hostname\
 $localip\
@@ -54,6 +55,12 @@ style_user = "fg:black bg:#F9AD26"
 style_root = "fg:black bg:red"
 format = '([$user@]($style))'
 aliases = { iain = "" }
+
+# Rex paints the badge's background into the window margin, which pads it on the
+# left. The herdr app doesn't, so there the badge starts with a space.
+[env_var.HC_TERMINAL_ID]
+style = "fg:black bg:#F9AD26"
+format = '[ ]($style)'
 
 [hostname]
 ssh_only = false
