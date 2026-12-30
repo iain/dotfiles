@@ -78,6 +78,31 @@ export function isBusy(pr) {
   return Boolean(pr.autoMergeRequest) || status(pr).level === "waiting";
 }
 
+function stackedOn(pr, base) {
+  if (base) {
+    return `#${base.number}`;
+  } else if (pr.baseRefName !== pr.baseRepository.defaultBranchRef.name) {
+    return pr.baseRefName;
+  } else {
+    return null;
+  }
+}
+
+// The rows of the list, with each stacked pull request under its base.
+export function stackRows(pullRequests) {
+  const baseOf = (pr) => pullRequests.find((other) => !other.isCrossRepository && other !== pr && other.headRefName === pr.baseRefName);
+  const rows = [];
+  const add = (pr, depth) => {
+    if (rows.some((row) => row.pr === pr)) return;
+    rows.push({ pr, depth, stackedOn: stackedOn(pr, baseOf(pr)) });
+    pullRequests.filter((other) => baseOf(other) === pr).forEach((other) => add(other, depth + 1));
+  };
+  pullRequests.filter((pr) => !baseOf(pr)).forEach((pr) => add(pr, 0));
+  // Those based on each other have no first one.
+  pullRequests.forEach((pr) => add(pr, 0));
+  return rows;
+}
+
 // From `git worktree list --porcelain`: { branch: path }.
 export function worktreesByBranch(porcelain) {
   const worktrees = {};

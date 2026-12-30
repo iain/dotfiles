@@ -9,11 +9,12 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, exec, home, notify, openOverlay, panes, props, run, setShared, shared, spaces, theme, window } from "herdr";
-import { isBusy, spaceIn, status, worktreeOf, worktreesByBranch } from "./prs.js";
+import { isBusy, spaceIn, stackRows, status, worktreeOf, worktreesByBranch } from "./prs.js";
 
 const PULL_REQUESTS_EVERY = 120_000, BUSY_PULL_REQUESTS_EVERY = 30_000, WORKTREES_EVERY = 15_000;
 // A narrower sidebar is folded to its rail.
 const NARROW = 120;
+const INDENT = 12, DEEPEST_INDENT = 3;
 // The popup is gone once an item is chosen, so the list makes the worktree.
 const CREATE = "pull-requests.create";
 
@@ -22,6 +23,7 @@ const QUERY = `query($search: String!) {
   search(query: $search, type: ISSUE, first: 50) {
     nodes { ... on PullRequest {
       number title url isDraft mergeable reviewDecision headRefName isCrossRepository
+      baseRefName baseRepository { defaultBranchRef { name } }
       author { login }
       autoMergeRequest { enabledAt }
       reviewRequests(first: 20) { nodes { asCodeOwner } }
@@ -222,12 +224,12 @@ export default class PullRequests extends View {
     });
   }
 
-  row(pr, t) {
+  row({ pr, depth, stackedOn }, t) {
     const { level, reason } = status(pr);
     const color = { blocked: t.ansi1, waiting: t.accent, review: t.ansi4, ready: t.ansi2, unknown: t.dim }[level];
     const worktree = worktreeOf(pr, this.worktrees);
     const author = pr.author?.login ?? "ghost";
-    const hint = [`#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}${pr.autoMergeRequest ? " · Merges automatically" : ""}`, worktree?.replace(home(), "~")];
+    const hint = [`#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}${pr.autoMergeRequest ? " · Merges automatically" : ""}`, stackedOn && `Stacked on ${stackedOn}`, worktree?.replace(home(), "~")];
 
     return h_flex().id(`pr-${pr.number}`).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
       .text_size(12).text_color(pr.isDraft ? t.dim : t.foreground).hover((s) => s.bg(t.hover))
@@ -237,6 +239,7 @@ export default class PullRequests extends View {
         cx.stop_propagation();
         this.openMenu(pr);
       })
+      .when(depth > 0, (el) => el.child(div().flex_none().pl((Math.min(depth, DEEPEST_INDENT) - 1) * INDENT).text_color(t.dim).child("└")))
       .child(div().size(7).flex_none().rounded(4).bg(color))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(String(pr.number)))
       .child(div().flex_1().min_w(0).truncate().child(pr.title))
@@ -272,6 +275,6 @@ export default class PullRequests extends View {
       .child(v_flex().id("list").flex_1().min_h(0).px(8).pb(4).overflow_y_scrollbar()
         .when(Boolean(this.error), (el) => el.child(div().px(8).py(4).text_size(11).text_color(t.ansi1).whitespace_normal().child(this.error)))
         .when(!this.error && !this.loading && this.pullRequests.length === 0, (el) => el.child(div().px(8).py(4).text_size(12).text_color(t.dim).child("No open pull requests")))
-        .children(this.pullRequests.map((pr) => this.row(pr, t))));
+        .children(stackRows(this.pullRequests).map((row) => this.row(row, t))));
   }
 }

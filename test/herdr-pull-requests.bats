@@ -86,6 +86,35 @@ check() {
 	[ "$(evaluate "prs.status($(pull_request null))")" = '{"level":"unknown","reason":"No CI"}' ]
 }
 
+# Usage: rows <pull requests, each as [number, branch, base, more fields]>
+# Prints each row as its number, how deep it is and what it's stacked on.
+rows() {
+	evaluate "prs.stackRows($1.map(([number, headRefName, baseRefName, more]) =>
+		({ number, headRefName, baseRefName, baseRepository: { defaultBranchRef: { name: 'main' } }, ...more })))
+		.map(({ pr, depth, stackedOn }) => [pr.number, depth, stackedOn])"
+}
+
+@test "without stacks, pull requests keep their order" {
+	[ "$(rows "[[3, 'c', 'main'], [2, 'b', 'main']]")" = '[[3,0,null],[2,0,null]]' ]
+}
+
+@test "a stacked pull request goes under the one it's based on" {
+	[ "$(rows "[[4, 'd', 'main'], [3, 'c', 'b'], [2, 'b', 'a'], [1, 'a', 'main']]")" = '[[4,0,null],[1,0,null],[2,1,"#1"],[3,2,"#2"]]' ]
+}
+
+@test "a pull request on a branch outside the list keeps its place" {
+	[ "$(rows "[[3, 'c', 'elsewhere'], [2, 'b', 'main']]")" = '[[3,0,"elsewhere"],[2,0,null]]' ]
+}
+
+# A fork's branch is in another repository, so nothing here is based on it.
+@test "a pull request isn't stacked on a fork's" {
+	[ "$(rows "[[3, 'c', 'main'], [2, 'main', 'main', { isCrossRepository: true }]]")" = '[[3,0,null],[2,0,null]]' ]
+}
+
+@test "pull requests based on each other are still listed" {
+	[ "$(rows "[[3, 'c', 'main'], [2, 'b', 'a'], [1, 'a', 'b']]")" = '[[3,0,null],[2,0,"#1"],[1,1,"#2"]]' ]
+}
+
 @test "worktrees are found by their branch, without the detached ones" {
 	list='worktree /code/app\nHEAD 1\nbranch refs/heads/main\n\nworktree /trees/loose\nHEAD 2\ndetached\n\nworktree /trees/thing\nHEAD 3\nbranch refs/heads/iain/thing\n'
 
