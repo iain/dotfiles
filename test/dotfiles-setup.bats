@@ -432,6 +432,12 @@ open -a Sol' ]
 	[ "$(json_key "$settings" font_size)" = "$(sed -n 's/^font-size = //p' "$ghostty")" ]
 }
 
+@test "herdr makes worktrees where the worktree script does" {
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ "$(json_key "$HOME/.config/herdr-app/settings.json" worktrees)" = '{"directory":"~/Code/worktrees"}' ]
+}
+
 @test "herdr writes its settings before the app first runs" {
 	run -0 "$REPO/bin/dotfiles-setup" herdr
 

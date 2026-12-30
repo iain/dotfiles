@@ -339,6 +339,7 @@ SOL_HIDDEN_ITEMS = [
 
 # The font is Ghostty's (config/ghostty/config), but a step lighter: ExtraLight
 # (200) instead of Light.
+# Worktrees go where bin/worktree puts them.
 # The herdr app's telemetry is on by default. The themes themselves are links to
 # the spectral repo (see [dotfiles] in mise.toml).
 HERDR_SETTINGS = {
@@ -346,6 +347,7 @@ HERDR_SETTINGS = {
   "font" => "JetBrainsMono Nerd Font Mono",
   "font_size" => 14,
   "font_weight" => 200,
+  "worktrees" => { "directory" => "~/Code/worktrees" },
   "telemetry" => false
 }.freeze
 
