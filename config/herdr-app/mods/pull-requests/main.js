@@ -9,9 +9,9 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, closeOverlay, exec, home, notify, openOverlay, panes, props, run, setShared, shared, spaces, theme, window } from "herdr";
-import { spaceIn, status, worktreeOf, worktreesByBranch } from "./prs.js";
+import { isBusy, spaceIn, status, worktreeOf, worktreesByBranch } from "./prs.js";
 
-const PULL_REQUESTS_EVERY = 120_000, WORKTREES_EVERY = 15_000;
+const PULL_REQUESTS_EVERY = 120_000, BUSY_PULL_REQUESTS_EVERY = 30_000, WORKTREES_EVERY = 15_000;
 // A narrower sidebar is folded to its rail.
 const NARROW = 120;
 // The popup is gone once an item is chosen, so the list makes the worktree.
@@ -23,7 +23,18 @@ const QUERY = `query($search: String!) {
     nodes { ... on PullRequest {
       number title url isDraft mergeable reviewDecision headRefName isCrossRepository
       author { login }
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      autoMergeRequest { enabledAt }
+      reviewRequests(first: 20) { nodes { asCodeOwner } }
+      commits(last: 1) { nodes { commit { statusCheckRollup {
+        state
+        contexts(first: 100) {
+          pageInfo { hasNextPage }
+          nodes {
+            ... on CheckRun { status conclusion checkSuite { workflowRun { runNumber workflow { name } } } }
+            ... on StatusContext { state }
+          }
+        }
+      } } } }
     } }
   }
 }`;
@@ -110,7 +121,7 @@ export default class PullRequests extends View {
     if (checking()) return;
 
     this.refresh(cx);
-    cx.timer.every(PULL_REQUESTS_EVERY, (cx) => { if (window()?.visible) this.refresh(cx); });
+    cx.timer.every(BUSY_PULL_REQUESTS_EVERY, (cx) => { if (window()?.visible && this.isStale()) this.refresh(cx); });
     cx.timer.every(WORKTREES_EVERY, (cx) => { if (window()?.visible) this.refreshWorktrees(cx); });
   }
 
@@ -118,9 +129,14 @@ export default class PullRequests extends View {
     return props().folder.replace(/^~/, home());
   }
 
+  isStale() {
+    return this.pullRequests.some(isBusy) || Date.now() - this.refreshedAt >= PULL_REQUESTS_EVERY;
+  }
+
   refresh(cx) {
     if (this.loading) return;
     this.loading = true;
+    this.refreshedAt = Date.now();
     this.refreshWorktrees(cx);
     cx.spawn(async (cx) => {
       try {
@@ -208,10 +224,10 @@ export default class PullRequests extends View {
 
   row(pr, t) {
     const { level, reason } = status(pr);
-    const color = { blocked: t.ansi1, waiting: t.ansi3, ready: t.ansi2, unknown: t.dim }[level];
+    const color = { blocked: t.ansi1, waiting: t.accent, review: t.ansi4, ready: t.ansi2, unknown: t.dim }[level];
     const worktree = worktreeOf(pr, this.worktrees);
     const author = pr.author?.login ?? "ghost";
-    const hint = [`#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}`, worktree?.replace(home(), "~")];
+    const hint = [`#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}${pr.autoMergeRequest ? " · Merges automatically" : ""}`, worktree?.replace(home(), "~")];
 
     return h_flex().id(`pr-${pr.number}`).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
       .text_size(12).text_color(pr.isDraft ? t.dim : t.foreground).hover((s) => s.bg(t.hover))
@@ -225,6 +241,7 @@ export default class PullRequests extends View {
       .child(div().flex_none().text_size(11).text_color(t.dim).child(String(pr.number)))
       .child(div().flex_1().min_w(0).truncate().child(pr.title))
       .when(author !== this.me, (el) => el.child(div().flex_none().max_w(70).truncate().text_size(11).text_color(t.dim).child(author)))
+      .when(Boolean(pr.autoMergeRequest), (el) => el.child(svg("mods/pull-requests/auto-merge.svg").size(12).flex_none().text_color(t.ansi5)))
       .when(this.creating.has(pr.number), (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.dim).spin(900)))
       .when(Boolean(worktree), (el) => el.child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(t.dim)));
   }

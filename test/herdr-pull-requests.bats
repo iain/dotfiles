@@ -8,27 +8,77 @@ evaluate() {
 		console.log(JSON.stringify($1))"
 }
 
-# Usage: pull_request <ci state or null> [more fields]
+# Usage: pull_request <checks, a JavaScript list> [more fields]
 pull_request() {
-	echo "{ number: 7, headRefName: 'iain/thing', mergeable: 'MERGEABLE', commits: { nodes: [{ commit: { statusCheckRollup: $1 && { state: $1 } } }] }, ${2:-} }"
+	echo "{ number: 7, headRefName: 'iain/thing', mergeable: 'MERGEABLE', reviewRequests: { nodes: [] }, commits: { nodes: [{ commit: { statusCheckRollup: $1 && { state: 'FAILURE', contexts: { pageInfo: { hasNextPage: false }, nodes: $1 } } } }] }, ${2:-} }"
+}
+
+# Usage: check <workflow> <run number> <conclusion, empty while it runs>
+check() {
+	echo "{ status: '$([ -n "$3" ] && echo COMPLETED || echo IN_PROGRESS)', conclusion: '$3' || null, checkSuite: { workflowRun: { runNumber: $2, workflow: { name: '$1' } } } }"
 }
 
 @test "a pull request is ready when CI passed and nothing blocks it" {
-	[ "$(evaluate "prs.status($(pull_request "'SUCCESS'"))")" = '{"level":"ready","reason":"CI passed"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]"))")" = '{"level":"ready","reason":"CI passed"}' ]
 }
 
 @test "a pull request is blocked by failing CI, a conflict or requested changes" {
-	[ "$(evaluate "prs.status($(pull_request "'FAILURE'"))")" = '{"level":"blocked","reason":"CI failed"}' ]
-	[ "$(evaluate "prs.status($(pull_request "'SUCCESS'" "mergeable: 'CONFLICTING'"))")" = '{"level":"blocked","reason":"Merge conflict"}' ]
-	[ "$(evaluate "prs.status($(pull_request "'SUCCESS'" "reviewDecision: 'CHANGES_REQUESTED'"))")" = '{"level":"blocked","reason":"Changes requested"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 FAILURE)]"))")" = '{"level":"blocked","reason":"CI failed"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "mergeable: 'CONFLICTING'"))")" = '{"level":"blocked","reason":"Merge conflict"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "reviewDecision: 'CHANGES_REQUESTED'"))")" = '{"level":"blocked","reason":"Changes requested"}' ]
 }
 
 @test "every reason that blocks a pull request is given" {
-	[ "$(evaluate "prs.status($(pull_request "'ERROR'" "mergeable: 'CONFLICTING'")).reason")" = '"CI failed, Merge conflict"' ]
+	[ "$(evaluate "prs.status($(pull_request "[{ state: 'ERROR' }]" "mergeable: 'CONFLICTING'")).reason")" = '"CI failed, Merge conflict"' ]
 }
 
 @test "a pull request waits while CI runs" {
-	[ "$(evaluate "prs.status($(pull_request "'PENDING'"))")" = '{"level":"waiting","reason":"CI is running"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS), $(check CI 1 "")]"))")" = '{"level":"waiting","reason":"CI is running"}' ]
+}
+
+# GitHub's own state keeps the failure, such as that of a draft whose CI ran
+# again on the same commit once it was ready for review.
+@test "only the newest run of each workflow counts" {
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 FAILURE), $(check CI 2 SUCCESS)]")).level")" = '"ready"' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 FAILURE), $(check CI 2 "")]")).level")" = '"waiting"' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check Lint 1 FAILURE), $(check CI 2 SUCCESS)]")).level")" = '"blocked"' ]
+}
+
+@test "a failed check blocks a pull request while others still run" {
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 FAILURE), $(check CI 1 "")]")).level")" = '"blocked"' ]
+}
+
+# The monorepo's CI fails on purpose for a draft.
+@test "failed CI doesn't block a draft" {
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 FAILURE)]" "isDraft: true"))")" = '{"level":"unknown","reason":"CI failed"}' ]
+}
+
+@test "a pull request is busy while CI runs or when it merges automatically" {
+	[ "$(evaluate "prs.isBusy($(pull_request "[$(check CI 1 "")]"))")" = true ]
+	[ "$(evaluate "prs.isBusy($(pull_request "[$(check CI 1 SUCCESS)]" "autoMergeRequest: {}"))")" = true ]
+	[ "$(evaluate "prs.isBusy($(pull_request "[$(check CI 1 SUCCESS)]"))")" = false ]
+}
+
+# A branch can require only the code owners, and then GitHub gives no decision.
+@test "a pull request that needs approval isn't called ready" {
+	owner="reviewRequests: { nodes: [{ asCodeOwner: true }] }"
+	colleague="reviewRequests: { nodes: [{ asCodeOwner: false }] }"
+
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "$owner"))")" = '{"level":"review","reason":"Waiting for approval"}' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "reviewDecision: 'REVIEW_REQUIRED'")).level")" = '"review"' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "$colleague")).level")" = '"ready"' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 "")]" "$owner")).level")" = '"waiting"' ]
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SUCCESS)]" "isDraft: true, $owner")).level")" = '"ready"' ]
+}
+
+@test "skipped checks count as passed" {
+	[ "$(evaluate "prs.status($(pull_request "[$(check CI 1 SKIPPED), $(check CI 1 NEUTRAL)]")).level")" = '"ready"' ]
+}
+
+@test "GitHub's own state is used when not all checks were fetched" {
+	pr="$(pull_request "[$(check CI 1 SUCCESS)]")"
+
+	[ "$(evaluate "prs.status(${pr/hasNextPage: false/hasNextPage: true}).level")" = '"blocked"' ]
 }
 
 # Such as a draft that CI skips.
