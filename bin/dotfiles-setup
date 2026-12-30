@@ -5,7 +5,7 @@
 # interactive git identity, fish local config, this machine's signing key in
 # allowed_signers, the read-only commit-signing diagnostic, Claude settings,
 # plugins and rubocop MCP, Sol's shortcuts and search engine, and the herdr
-# app's theme. Driven by mise tasks (see mise.toml at the repo root); each
+# app's look. Driven by mise tasks (see mise.toml at the repo root); each
 # subcommand is idempotent and safe to re-run.
 #
 # Usage: dotfiles-setup <identity|claude|sol|herdr|signing|check-claude|all>
@@ -349,9 +349,14 @@ HERDR_SETTINGS = {
   "telemetry" => false
 }.freeze
 
+def setup_herdr
+  apply_herdr_settings
+  set_herdr_icon
+end
+
 # The herdr app writes its own changes to settings.json, so the file is the
 # machine's own and these settings are merged in. A running app picks them up.
-def setup_herdr
+def apply_herdr_settings
   file = CONFIG_DEST / "herdr-app" / "settings.json"
   current = read_json(file)
   desired = merge_settings(current, HERDR_SETTINGS)
@@ -360,6 +365,36 @@ def setup_herdr
   else
     replace_json(file, desired)
     puts "  set the herdr app's settings in #{file}"
+  end
+end
+
+HERDR_APP  = Pathname.new(ENV.fetch("HERDR_APP", "/Applications/Herdr.app"))
+HERDR_ICON = HOME / "Code" / "spectral" / "herdr-app" / "icon.svg"
+
+# The same as pasting an icon in Finder's Get Info. macOS reports success for an
+# image it can't read too, and then removes the icon, so that's checked first.
+SET_ICON = <<~JAVASCRIPT
+  ObjC.import("AppKit")
+  function run([icon, app]) {
+    const image = $.NSImage.alloc.initWithContentsOfFile(icon)
+    return !image.isNil() && image.isValid && $.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, app, 0)
+  }
+JAVASCRIPT
+
+# An update of the herdr app replaces the whole app, custom icon included, so
+# this puts it back. macOS keeps a custom icon in a file named "Icon\r".
+def set_herdr_icon
+  if !HERDR_APP.exist?
+    puts "  skip the herdr app's icon (#{HERDR_APP} isn't installed)"
+  elsif (HERDR_APP / "Icon\r").exist?
+    puts "  skip the herdr app's icon (already set)"
+  else
+    result = IO.popen(["osascript", "-l", "JavaScript", "-e", SET_ICON, HERDR_ICON.to_s, HERDR_APP.to_s], &:read)
+    if result.strip == "true"
+      puts "  set the herdr app's icon"
+    else
+      warn "  WARNING: could not set the icon of #{HERDR_APP} to #{HERDR_ICON}"
+    end
   end
 end
 

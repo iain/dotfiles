@@ -20,6 +20,9 @@ setup() {
 echo m3'
 	chmod +x "$BATS_TEST_TMPDIR/stubs/scutil"
 	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
+
+	# Never the installed app, whose icon the herdr step would change.
+	export HERDR_APP=$BATS_TEST_TMPDIR/Herdr.app
 }
 
 @test "allows this machine's signing key" {
@@ -441,4 +444,49 @@ open -a Sol' ]
 	run -0 "$REPO/bin/dotfiles-setup" herdr
 
 	[[ "$output" == *"skip"* ]]
+}
+
+# An app without a custom icon, the Spectral icon, and an osascript that logs
+# its last two arguments: the icon and the app.
+stub_herdr_app() {
+	export CALLS=$BATS_TEST_TMPDIR/calls
+	touch "$CALLS"
+	mkdir -p "$HERDR_APP" "$HOME/Code/spectral/herdr-app"
+	touch "$HOME/Code/spectral/herdr-app/icon.svg"
+	printf '#!/bin/sh\nshift $(($# - 2))\necho "$*" >>"$CALLS"\necho "${ICON_SET:-true}"\n' >"$BATS_TEST_TMPDIR/stubs/osascript"
+	chmod +x "$BATS_TEST_TMPDIR/stubs/osascript"
+}
+
+@test "herdr gives the app the Spectral icon" {
+	stub_herdr_app
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ "$(cat "$CALLS")" = "$HOME/Code/spectral/herdr-app/icon.svg $HERDR_APP" ]
+}
+
+@test "herdr leaves an app that has a custom icon alone" {
+	stub_herdr_app
+	touch "$HERDR_APP/Icon"$'\r'
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ ! -s "$CALLS" ]
+}
+
+@test "herdr doesn't set an icon when the app isn't installed" {
+	stub_herdr_app
+	rmdir "$HERDR_APP"
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ ! -s "$CALLS" ]
+}
+
+@test "herdr warns when macOS doesn't set the icon" {
+	stub_herdr_app
+
+	ICON_SET=false run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[[ "$output" == *"WARNING: could not set"* ]]
 }

@@ -42,7 +42,7 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b88
 # directory also holds the install script these links replace.
 "~/.config/tuicr/themes"   = { source = "~/Code/spectral/tuicr",   mode = "symlink-each" }
 "~/.config/ghostty/themes" = { source = "~/Code/spectral/ghostty", mode = "symlink-each", exclude = ["install.sh"] }
-"~/.config/herdr-app/themes" = { source = "~/Code/spectral/herdr-app", mode = "symlink-each" }
+"~/.config/herdr-app/themes" = { source = "~/Code/spectral/herdr-app", mode = "symlink-each", exclude = ["icon.svg"] }
 # rc/* → ~/.<name>: the dot-prefix rename can't be expressed by symlink-each,
 # so these are individual whole-file symlinks (mode defaults to symlink).
 "~/.editorconfig" = { source = "rc/editorconfig" }
@@ -180,7 +180,7 @@ description = "Put Sol on ⌘Space and its emoji picker on ⌃⌘Space, search w
 run = '"$HOME/.local/bin/dotfiles-setup" sol'
 
 [tasks.setup-herdr]
-description = "Set the herdr app's Spectral theme and font, and turn off its telemetry"
+description = "Set the herdr app's Spectral theme, icon and font, and turn off its telemetry"
 run = '"$HOME/.local/bin/dotfiles-setup" herdr'
 
 [tasks.check-signing]
