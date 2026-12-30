@@ -56,7 +56,7 @@ In order, bootstrap:
 3. Writes **macOS defaults**.
 4. Sets **fish** as the login shell.
 5. Installs the pinned **tools** (`ruby`, `node`, `hk`, …). mise reloads config after step 2, so on a fresh machine this already sees the just-linked `~/.config/mise/config.toml`, and one run is enough.
-6. Runs the **`bootstrap` task**: per-machine setup that isn't declarative, then a read-only commit-signing diagnostic. It asks for your git identity, suggesting the name and email of your GitHub account, and writes it to `~/.config/git/config.local`; if it couldn't prompt, run `mise run setup-identity`. It also adds this machine's signing key to `config/git/allowed_signers`, sets up the Claude plugins, and configures Sol.
+6. Runs the **`bootstrap` task**: per-machine setup that isn't declarative, then a read-only commit-signing diagnostic. It asks for your git identity, suggesting the name and email of your GitHub account, and writes it to `~/.config/git/config.local`; if it couldn't prompt, run `mise run setup-identity`. It also adds this machine's signing key to `config/git/allowed_signers`, sets up the Claude plugins, and configures Sol and the herdr app.
 
 Re-run the bootstrap from the checkout any time; anything already in its desired state is skipped:
 
@@ -135,7 +135,7 @@ rc/
   vimrc               — vim entry point (sources files from config/vim/)
   ssh_config          — → ~/.ssh/config: shared settings only, includes the untracked ~/.ssh/config.local
 bin/
-  dotfiles-setup      — per-machine setup driven by mise tasks (identity, Claude, Sol, signing)
+  dotfiles-setup      — per-machine setup driven by mise tasks (identity, Claude, Sol, herdr, signing)
   pitchfork-supervisor — starts the pitchfork supervisor as the user for its LaunchAgent
   worktree            — creates, opens and removes git worktrees as Rex tabs
   git-cleanup         — removes review worktrees once their PR is merged or closed

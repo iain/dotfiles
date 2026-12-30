@@ -35,7 +35,7 @@ mise run upgrade [-n]  # upgrade everything and clean up
 - `config/`, `claude/` and `bin/` are linked file by file, so untracked machine-local files can sit beside the links. A new file there needs a `mise bootstrap` to be linked; a new `rc/` file also needs its own entry in `mise.toml`.
 - **The repo is public.** Hosts, identities and secrets go in the untracked `~/.ssh/config.local`, `~/.config/git/config.local` and `~/.config/fish/config.local.fish`.
 - **`claude/settings.json` isn't linked.** `~/.claude/settings.json` is the machine's own file, which Claude writes to. `mise run setup-claude` merges the tracked one in: objects key by key, anything else, lists included, replaced. So put shared settings in the tracked file and machine-only ones in the machine's. A key removed from the tracked file stays on each machine, which is why the empty `Stop` list is there.
-- **Sol's `config.json` isn't linked either:** Sol rewrites it, so `dotfiles-setup sol` merges settings in.
+- **Sol's `config.json` isn't linked either:** Sol rewrites it, so `dotfiles-setup sol` merges settings in. The same goes for the herdr app's `settings.json` (`dotfiles-setup herdr`).
 - `system/` files are copied, never linked: root must not read files the user can edit.
 - `claude/CLAUDE.md` is the global instructions for every project, not for this repo.
 

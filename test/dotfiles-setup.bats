@@ -408,3 +408,37 @@ open -a Sol' ]
 
 	[ "$(cat "$CALLS")" = "open REX_BLOCK=" ]
 }
+
+@test "herdr sets the Spectral theme and turns telemetry off, keeping what the app wrote there" {
+	mkdir -p "$HOME/.config/herdr-app"
+	echo '{"zoom": 1.2, "telemetry": true, "theme": "ink"}' >"$HOME/.config/herdr-app/settings.json"
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ "$(json_key "$HOME/.config/herdr-app/settings.json" theme)" = '{"light":"spectral-light","dark":"spectral-dark"}' ]
+	[ "$(json_key "$HOME/.config/herdr-app/settings.json" telemetry)" = false ]
+	[ "$(json_key "$HOME/.config/herdr-app/settings.json" zoom)" = 1.2 ]
+}
+
+@test "herdr uses Ghostty's font" {
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	ghostty=$BATS_TEST_DIRNAME/../config/ghostty/config
+	settings=$HOME/.config/herdr-app/settings.json
+	[ "$(json_key "$settings" font)" = "\"$(sed -n 's/^font-family = //p' "$ghostty")\"" ]
+	[ "$(json_key "$settings" font_size)" = "$(sed -n 's/^font-size = //p' "$ghostty")" ]
+}
+
+@test "herdr writes its settings before the app first runs" {
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[ "$(json_key "$HOME/.config/herdr-app/settings.json" telemetry)" = false ]
+}
+
+@test "herdr leaves settings that are already set alone" {
+	"$REPO/bin/dotfiles-setup" herdr
+
+	run -0 "$REPO/bin/dotfiles-setup" herdr
+
+	[[ "$output" == *"skip"* ]]
+}

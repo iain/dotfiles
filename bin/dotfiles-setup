@@ -4,11 +4,11 @@
 # Per-machine setup that mise bootstrap's declarative sections can't express:
 # interactive git identity, fish local config, this machine's signing key in
 # allowed_signers, the read-only commit-signing diagnostic, Claude settings,
-# plugins and rubocop MCP, and Sol's shortcuts and search engine. Driven by mise
-# tasks (see mise.toml at the repo root); each subcommand is idempotent and safe
-# to re-run.
+# plugins and rubocop MCP, Sol's shortcuts and search engine, and the herdr
+# app's theme. Driven by mise tasks (see mise.toml at the repo root); each
+# subcommand is idempotent and safe to re-run.
 #
-# Usage: dotfiles-setup <identity|claude|sol|signing|check-claude|all>
+# Usage: dotfiles-setup <identity|claude|sol|herdr|signing|check-claude|all>
 #        dotfiles-setup upgrade [--dry-run]
 #
 # The repo is located via this script's own realpath, so it works wherever the
@@ -171,12 +171,16 @@ def apply_claude_settings(tracked)
   if desired == current && !file.symlink?
     puts "  skip #{file} (tracked settings already set)"
   else
-    FileUtils.mkdir_p(CLAUDE_DEST)
-    new_file = CLAUDE_DEST / "settings.json.new"
-    new_file.write("#{JSON.pretty_generate(desired)}\n")
-    new_file.rename(file)
+    replace_json(file, desired)
     puts "  set the tracked settings in #{file}"
   end
+end
+
+def replace_json(file, content)
+  FileUtils.mkdir_p(file.dirname)
+  new_file = file.sub_ext(".json.new")
+  new_file.write("#{JSON.pretty_generate(content)}\n")
+  new_file.rename(file)
 end
 
 # Objects merge key by key; anything else, lists included, is the tracked value.
@@ -332,6 +336,32 @@ SOL_HIDDEN_ITEMS = [
   "file:///System/Applications/Calendar.app/",
   "file:///Applications/Proton%20Mail%20Uninstaller.app/"
 ].freeze
+
+# The font is Ghostty's (config/ghostty/config), but a step lighter: ExtraLight
+# (200) instead of Light.
+# The herdr app's telemetry is on by default. The themes themselves are links to
+# the spectral repo (see [dotfiles] in mise.toml).
+HERDR_SETTINGS = {
+  "theme" => { "light" => "spectral-light", "dark" => "spectral-dark" },
+  "font" => "JetBrainsMono Nerd Font Mono",
+  "font_size" => 14,
+  "font_weight" => 200,
+  "telemetry" => false
+}.freeze
+
+# The herdr app writes its own changes to settings.json, so the file is the
+# machine's own and these settings are merged in. A running app picks them up.
+def setup_herdr
+  file = CONFIG_DEST / "herdr-app" / "settings.json"
+  current = read_json(file)
+  desired = merge_settings(current, HERDR_SETTINGS)
+  if desired == current
+    puts "  skip #{file} (settings already set)"
+  else
+    replace_json(file, desired)
+    puts "  set the herdr app's settings in #{file}"
+  end
+end
 
 # Read-only check of the commit-signing chain. A new machine typically signs
 # with a key that is trusted nowhere — not in allowed_signers, not on GitHub —
@@ -518,12 +548,14 @@ when "claude"    then setup_claude
 when "check-claude" then check_claude
 when "signing"   then check_signing
 when "sol"       then setup_sol
+when "herdr"     then setup_herdr
 when "all", nil
   setup_identity
   setup_claude
   setup_sol
+  setup_herdr
   check_signing
 else
-  warn "Usage: dotfiles-setup <identity|claude|sol|signing|check-claude|all|upgrade [--dry-run]>"
+  warn "Usage: dotfiles-setup <identity|claude|sol|herdr|signing|check-claude|all|upgrade [--dry-run]>"
   exit 1
 end
