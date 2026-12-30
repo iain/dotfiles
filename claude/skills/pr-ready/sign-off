@@ -1,15 +1,27 @@
 #!/usr/bin/env bash
-# Usage: sign-off <commit> <step> done|failed|skipped <description>
-#        sign-off <commit> ready
+# Usage: sign-off push
+#        sign-off <commit> wait
+#        sign-off <commit> [<step> done|failed|skipped <outcome>]... [ready]
+#        sign-off <commit> draft <reason>
 #
-# Shows on GitHub that a review step was done for the PR's last commit, as a
-# commit status. A status stays with its commit, so a later push starts without
-# any. The commit is the full SHA of the one that was reviewed: by now, the
-# branch may have newer ones.
-# `ready` marks the PR ready for review, but only when every step was done.
+# Everything that has to happen on GitHub to get a PR ready for review.
+#
+# `push` pushes the branch and prints the commit, which the others need.
+# `wait` waits for CI, lists its checks, and fails when one of them failed.
+# A step's result shows on the PR's last commit, as a commit status. A status
+# stays with its commit, so a later push starts without any.
+# `ready` marks the PR ready for review, but only when every step was done and
+# CI didn't fail. It also sets the signoff/ready status, which a repo can
+# require for merging. `draft` takes both back.
+#
+# The commit is the full SHA of the one that was reviewed: by now, the branch
+# may have newer ones.
 set -euo pipefail
 
 steps=(simplify code-review security-review ui-review local-checks)
+
+# Seconds between two looks at CI, and before the first: CI takes a moment to start.
+interval=${SIGN_OFF_INTERVAL:-30}
 
 usage() {
 	sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "$0" >&2
@@ -17,71 +29,255 @@ usage() {
 	exit 2
 }
 
+fail() {
+	echo "sign-off: $1" >&2
+	exit 1
+}
+
+# Joins the lines of its input with commas.
+join_lines() {
+	paste -s -d , - | sed 's/,/, /g'
+}
+
+require_committed() {
+	if [ -n "$(git status --porcelain)" ]; then
+		fail "commit your changes first, the PR doesn't have them"
+	fi
+}
+
 # Asks GitHub, as the PR may have a commit that wasn't fetched yet. Fails
 # without a PR, so the default branch is never signed off.
-require_last_commit() {
+require_last_of_pr() {
 	local commit=$1 pr_commit
-	if [ -n "$(git status --porcelain)" ]; then
-		echo "sign-off: commit your changes first, the PR doesn't have them" >&2
-		exit 1
-	fi
-	if [ "$commit" != "$(git rev-parse HEAD)" ]; then
-		echo "sign-off: HEAD isn't $commit: push and review what is newer" >&2
-		exit 1
-	fi
 	pr_commit=$(gh pr view --json headRefOid --jq .headRefOid)
 	if [ "$commit" != "$pr_commit" ]; then
-		echo "sign-off: $commit isn't the last commit of the PR: push it, or review what was pushed since" >&2
+		fail "$commit isn't the last commit of the PR: push it, or review what was pushed since"
+	fi
+}
+
+require_last_commit() {
+	local commit=$1
+	require_committed
+	if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+		fail "HEAD isn't $commit: push and review what is newer"
+	fi
+	require_last_of_pr "$commit"
+}
+
+require_description() {
+	if [ -z "$1" ]; then
+		usage
+	elif [ ${#1} -gt 140 ]; then
+		fail "GitHub takes at most 140 characters, this is ${#1}"
+	fi
+}
+
+post_status() {
+	local commit=$1 context=$2 state=$3 description=$4
+	gh api --silent "repos/{owner}/{repo}/statuses/$commit" \
+		-f "state=$state" -f "context=signoff/$context" -f "description=$description"
+}
+
+# CI's checks, one "<bucket> <name> <link>" per line. gh's messages stay apart
+# from them, as it prints hints when an agent runs it.
+ci_checks() {
+	local messages
+	messages=$(mktemp)
+	if gh pr checks --json bucket,name,link \
+		--jq '.[] | select(.name | startswith("signoff/") | not) | "\(.bucket) \(.name) \(.link)"' 2>"$messages"; then
+		rm "$messages"
+	elif grep -q "no checks reported" "$messages"; then
+		rm "$messages"
+	else
+		cat "$messages" >&2
+		rm "$messages"
+		return 1
+	fi
+}
+
+# `set -e` doesn't work inside $(...), so the functions below that are called
+# that way return on a failure themselves. Otherwise CI looks done when GitHub
+# can't be reached.
+
+# What CI is still working on. Looks at the workflows too, as a job that waits
+# for another one isn't in the list of checks yet.
+ci_running() {
+	local commit=$1 workflows checks
+	workflows=$(gh api --paginate "repos/{owner}/{repo}/actions/runs?head_sha=$commit&per_page=100" \
+		--jq '.workflow_runs[] | select(.status != "completed") | .name') || return 1
+	checks=$(ci_checks) || return 1
+	{
+		echo "$workflows"
+		sed -n 's/^pending \(.*\) [^ ]*$/\1/p' <<<"$checks"
+	} | sed '/^$/d' | sort -u | join_lines
+}
+
+ci_failed() {
+	local checks
+	checks=$(ci_checks) || return 1
+	sed -nE 's/^(fail|cancel) (.*) [^ ]*$/\2/p' <<<"$checks" | join_lines
+}
+
+wait_for_ci() {
+	local commit=$1 running checks failed
+	require_last_commit "$commit"
+	sleep "$interval"
+	running=$(ci_running "$commit")
+	while [ -n "$running" ]; do
+		sleep "$interval"
+		running=$(ci_running "$commit")
+	done
+	# Someone else can have pushed meanwhile, and then these are their checks.
+	require_last_of_pr "$commit"
+
+	checks=$(ci_checks)
+	failed=$(ci_failed)
+	if [ -z "$checks" ]; then
+		echo "CI ran no checks"
+	elif [ -z "$failed" ]; then
+		echo "$checks"
+		echo "CI passed"
+	else
+		echo "$checks"
+		echo "CI failed: $failed" >&2
 		exit 1
 	fi
 }
 
-sign_off() {
-	local commit=$1 step=$2 result=$3 description=$4 state
-	if [ -z "$description" ] || ! grep -qxF -- "$step" < <(printf '%s\n' "${steps[@]}"); then
-		usage
+push_branch() {
+	local branch state commit attempts=0
+	require_committed
+	read -r branch state < <(gh pr view --json headRefName,state --jq '"\(.headRefName) \(.state)"') ||
+		fail "this branch has no PR"
+	if [ "$state" != OPEN ]; then
+		fail "the PR isn't open but ${state}"
 	fi
-	case "$result" in
-		done) state=success ;;
-		failed) state=failure ;;
-		skipped)
-			state=failure
-			description="Skipped: $description"
-			;;
-		*) usage ;;
-	esac
-	if [ ${#description} -gt 140 ]; then
-		echo "sign-off: GitHub takes at most 140 characters, this is ${#description}" >&2
-		exit 1
+	if [ "$branch" != "$(git branch --show-current)" ]; then
+		fail "the PR is for $branch, which isn't the current branch"
 	fi
-	require_last_commit "$commit"
+	git fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+	if ! git merge-base --is-ancestor "origin/$branch" HEAD; then
+		fail "origin/$branch has commits you don't have, so someone else is working on it, or its history was rewritten here"
+	fi
 
-	gh api --silent "repos/{owner}/{repo}/statuses/$commit" \
-		-f "state=$state" -f "context=signoff/$step" -f "description=$description"
+	commit=$(git rev-parse HEAD)
+	git push --quiet origin "$commit:refs/heads/$branch"
+	# GitHub updates the PR a moment after the push.
+	until [ "$(gh pr view --json headRefOid --jq .headRefOid)" = "$commit" ]; do
+		attempts=$((attempts + 1))
+		if [ "$attempts" -eq 10 ]; then
+			fail "pushed $commit, but the PR doesn't show it yet"
+		fi
+		sleep 2
+	done
+	echo "$commit"
+}
+
+# Usage: refuse_ready <commit> <reason>
+refuse_ready() {
+	post_status "$1" ready failure "${2:0:140}"
+	echo "$2" >&2
+	exit 1
 }
 
 mark_ready() {
-	local commit=$1 signed_off step missing=()
+	local commit=$1 signed_off step missing=() running failed
 	require_last_commit "$commit"
 	signed_off=$(gh api --paginate "repos/{owner}/{repo}/commits/$commit/status" \
 		--jq '.statuses[] | select(.state == "success") | .context')
-
 	for step in "${steps[@]}"; do
 		if ! grep -qxF "signoff/$step" <<<"$signed_off"; then
 			missing+=("$step")
 		fi
 	done
+	running=$(ci_running "$commit")
+	failed=$(ci_failed)
+
 	if [ ${#missing[@]} -gt 0 ]; then
-		echo "not signed off: ${missing[*]}" >&2
-		exit 1
+		refuse_ready "$commit" "not signed off: ${missing[*]}"
+	elif [ -n "$running" ]; then
+		refuse_ready "$commit" "CI is still running: $running"
+	elif [ -n "$failed" ]; then
+		refuse_ready "$commit" "CI failed: $failed"
+	else
+		post_status "$commit" ready success "Every step is done"
+		gh pr ready
 	fi
-	gh pr ready
 }
 
-if [ $# -eq 4 ]; then
+back_to_draft() {
+	local commit=$1 reason=$2
+	require_description "$reason"
+	require_last_commit "$commit"
+	post_status "$commit" ready failure "$reason"
+	gh pr ready --undo
+}
+
+# Usage: describe <result> <outcome>
+describe() {
+	if [ "$1" = skipped ]; then
+		echo "Skipped: $2"
+	else
+		echo "$2"
+	fi
+}
+
+require_valid_step() {
+	local step=$1 result=$2 outcome=$3
+	if [ -z "$outcome" ] || ! grep -qxF -- "$step" < <(printf '%s\n' "${steps[@]}"); then
+		usage
+	fi
+	case "$result" in
+		done | failed | skipped) require_description "$(describe "$result" "$outcome")" ;;
+		*) usage ;;
+	esac
+}
+
+# Checks every argument before posting anything.
+sign_off() {
+	local commit=$1 ready=false arguments not_done=() state
+	shift
+	arguments=("$@")
+	while [ $# -gt 0 ]; do
+		if [ "$1" = ready ] && [ $# -eq 1 ]; then
+			ready=true
+			shift
+		elif [ $# -ge 3 ]; then
+			require_valid_step "$1" "$2" "$3"
+			shift 3
+		else
+			usage
+		fi
+	done
+	require_last_commit "$commit"
+
+	set -- "${arguments[@]}"
+	while [ $# -ge 3 ]; do
+		if [ "$2" = "done" ]; then
+			state=success
+		else
+			state=failure
+			not_done+=("$1")
+		fi
+		post_status "$commit" "$1" "$state" "$(describe "$2" "$3")"
+		shift 3
+	done
+
+	if [ "$ready" = true ]; then
+		mark_ready "$commit"
+	elif [ ${#not_done[@]} -gt 0 ]; then
+		post_status "$commit" ready failure "not signed off: ${not_done[*]}"
+	fi
+}
+
+if [ $# -eq 1 ] && [ "$1" = push ]; then
+	push_branch
+elif [ $# -eq 2 ] && [ "$2" = wait ]; then
+	wait_for_ci "$1"
+elif [ $# -eq 3 ] && [ "$2" = draft ]; then
+	back_to_draft "$1" "$3"
+elif [ $# -ge 2 ]; then
 	sign_off "$@"
-elif [ $# -eq 2 ] && [ "$2" = ready ]; then
-	mark_ready "$1"
 else
 	usage
 fi

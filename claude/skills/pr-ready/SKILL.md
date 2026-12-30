@@ -78,28 +78,44 @@ Then draft the PR title and description from the final diff against the base, fo
 
 Running this skill is the user's approval to push the branch, update the PR's title and description, put the sign-offs on it, and mark it ready. Don't ask again.
 
-1. Fetch first. If the remote branch has commits you don't have, someone else is working on it: stop and report instead of pushing. Never force-push.
-2. Push, note the full SHA of the pushed commit, and update the title and description if they changed.
-3. Find out what CI does on a draft, from the workflow files (conditions on `draft`, the `ready_for_review` trigger) and the checks that started or were skipped on the pushed commit.
-4. Start waiting in the background for the checks that run on a draft, and show the summary (step 9) in the meantime.
-5. When they pass, or when none run, sign off (below). `signoff/*` statuses from an earlier run are listed with the checks, but they say nothing about CI: leave them out, red ones too.
-6. If marking it ready starts more checks, wait for those too, again in the background. The sign-offs are listed as passed checks already, so make sure CI's own checks have started before you wait. Show the summary now if you haven't yet. The work isn't done until they pass.
+`~/.claude/skills/pr-ready/sign-off` does the work on GitHub. Use it instead of `git push`, `gh pr ready`, `gh pr checks` or your own loop:
 
-**Signing off** shows on the PR what was done for its last commit, as one status per step. In one command, run this for each of `simplify`, `code-review`, `security-review`, `ui-review` and `local-checks`, and then `sign-off <sha> ready`, which marks the PR ready, or refuses when a step isn't done. Leave out `ready` when an **Ask** item has to be settled before review.
+| Command | What it does |
+| --- | --- |
+| `sign-off push` | Pushes the branch and prints the `<sha>` that the others need. Refuses when the remote has commits you don't have |
+| `sign-off <sha> wait` | Waits until CI is done and lists its checks. Fails when one failed or was cancelled |
+| `sign-off <sha> <step> done\|failed\|skipped '<outcome>' … ready` | Signs off the steps, then marks the PR ready. Refuses `ready` when a step isn't done, or CI is running or failed |
+| `sign-off <sha> draft '<reason>'` | Turns the PR back into a draft |
+
+When it refuses, do what its message says. If that means someone else pushed, stop and report. Never force-push.
+
+1. Run `sign-off push`, and update the title and description if they changed.
+2. Run `sign-off <sha> wait` in the background, and show the summary (step 9) in the meantime.
+3. When it succeeds, sign off every step and `ready` in one command (below). CI that skips drafts, or runs no checks at all, is no reason to wait.
+4. Run `sign-off <sha> wait` in the background once more, as marking it ready can start more checks. The work isn't done until they pass.
+
+**Signing off** shows on the PR what was done for its last commit, as one status per step, and `signoff/ready` when all of it is done. A repo can require that last one for merging.
 
 ```
-~/.claude/skills/pr-ready/sign-off <sha> <step> done|failed|skipped '<outcome>'
+~/.claude/skills/pr-ready/sign-off <sha> \
+  simplify done '<outcome>' \
+  code-review done '<outcome>' \
+  security-review done '<outcome>' \
+  ui-review done '<outcome>' \
+  local-checks done '<outcome>' \
+  ready
 ```
 
-- **`<sha>`:** the commit you pushed, not whatever the branch has now. When it refuses because there's a newer one, someone else pushed: stop and report.
 - **`done`:** it ran on this branch, passed, and its findings were handled. The outcome is short, such as "2 findings, both fixed". It's also done when there is nothing for it to look at: "No UI change", "No checks apply", "Only tests changed".
 - **`failed` or `skipped`:** the outcome is the reason. Skipped includes a step that couldn't run.
+- Leave out `ready` when an **Ask** item has to be settled before review.
 - Everyone who can see the PR can read the outcomes, so don't mention private skills, lists or conversations.
-- Don't use `gh pr ready` instead. The exception is a repo where GitHub refuses the statuses because you lack write access: then use it when every step is done, and say so in the summary.
+- Never set a `signoff/*` status in another way, and never merge past a missing one with `gh pr merge --admin`, unless the user asks for that on this PR.
+- In a repo where GitHub refuses the statuses because you lack write access, use `gh pr ready` when every step is done, and say so in the summary.
 
-When CI fails because of this PR, fix it, rerun the affected tests, and commit. Before pushing, invoke `code-review` with args `<level> <last pushed commit>..HEAD`, and repeat the security review or the UI review when the fix touches what they look at. The new commit has no statuses, so sign off again when CI passes, also when the PR was ready already; if `sign-off ready` refuses then, turn the PR back into a draft. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and turn the PR back into a draft if it was already marked ready.
+When CI fails because of this PR, fix it, rerun the affected tests, and commit. Before pushing, invoke `code-review` with args `<level> <last pushed commit>..HEAD`, and repeat the security review or the UI review when the fix touches what they look at. The new commit has no statuses, so start again at `sign-off push`, also when the PR was ready already; if `ready` is refused then, use `draft`. Update the title and description if the fix made them untrue. After two failed attempts, stop and report, and use `draft` if the PR was already marked ready.
 
-Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, when a CI check that runs on drafts failed or couldn't run, or when `sign-off ready` refuses. CI that skips drafts is no reason to leave it a draft.
+Leave the PR a draft, and say why, when an **Ask** item has to be settled before review, or when `ready` is refused.
 
 ## 9. Summary
 
