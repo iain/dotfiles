@@ -28,7 +28,7 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b88
 "~/Code/spectral" = { url = "git@github.com:iain/spectral.git" }
 # A mod for the herdr app: a dialog that makes and removes worktrees with wt. Mods
 # can run any program, so it's pinned: read the diff before bumping the commit.
-"~/Code/herdr-wt" = { url = "https://github.com/SentioLabs/herdr-wt.git", ref = "46d41a31422a18da13d57061cd8e8165297b0df7" }
+"~/Code/herdr-wt" = { url = "https://github.com/iain/herdr-wt.git", ref = "bb5e476d5a4caf7d9e39e24654f9ced27cf288c4" }
 
 # Dotfiles. `symlink-each` mirrors the directory and links each file
 # individually, so machine-local siblings mise doesn't manage
