@@ -7,13 +7,13 @@ setup_repos() {
 	mkdir -p "$BATS_TEST_TMPDIR/home/Code"
 	HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
 	export HOME
-	# Outside Rex, and with no Rex running, unless a test stubs it: the real
-	# one answers from any terminal, and its hooks would open real tabs.
-	# Nor run by Claude, which gets no tabs, even when it runs these tests.
-	unset REX_BLOCK REX_WORKTREE_FOCUS CLAUDECODE
+	# Outside herdr, and with no herdr running, unless a test stubs it: the
+	# real one would open real spaces.
+	unset HC_TERMINAL_ID
 	mkdir -p "$BATS_TEST_TMPDIR/stubs"
-	printf '#!/bin/sh\necho "Error: no Rex server is running" >&2\nexit 1\n' >"$BATS_TEST_TMPDIR/stubs/rex"
-	chmod +x "$BATS_TEST_TMPDIR/stubs/rex"
+	printf '#!/bin/sh\necho "herdr is not running" >&2\nexit 1\n' >"$BATS_TEST_TMPDIR/stubs/hc"
+	cp "$BATS_TEST_TMPDIR/stubs/hc" "$BATS_TEST_TMPDIR/stubs/herdr-app"
+	chmod +x "$BATS_TEST_TMPDIR/stubs/hc" "$BATS_TEST_TMPDIR/stubs/herdr-app"
 	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
 
 	# worktrunk with this repo's config, which mise's XDG_CONFIG_HOME would
@@ -50,97 +50,34 @@ open_pull_request() {
 	git -C "$scratch" rev-parse HEAD
 }
 
-# Puts a fake rex on PATH that logs each call to $REX_LOG. It answers with
-# what rex_replies set for the first two words of the call, or else for the
-# first word, or else "{}". A call containing $REX_REFUSE fails the way the
-# app does with Remote Control off. REX_BLOCK names the pane the scripts run in.
-stub_rex() {
-	export REX_BLOCK=block:caller
-	export REX_LOG=$BATS_TEST_TMPDIR/rex.log
-	export REX_REPLIES=$BATS_TEST_TMPDIR/rex-replies
-	mkdir -p "$BATS_TEST_TMPDIR/stubs" "$REX_REPLIES"
-	cat >"$BATS_TEST_TMPDIR/stubs/rex" <<'STUB'
-#!/usr/bin/env bash
-echo "$*" >>"$REX_LOG"
-if [ -n "${REX_REFUSE:-}" ] && [[ "$*" == *"$REX_REFUSE"* ]]; then
-	echo "Error: Rex.app is not accepting actions." >&2
-	exit 1
-elif [ -f "$REX_REPLIES/$1 $2" ]; then
-	cat "$REX_REPLIES/$1 $2"
-elif [ -f "$REX_REPLIES/$1" ]; then
-	cat "$REX_REPLIES/$1"
-else
-	echo '{}'
-fi
+# Makes herdr's core look like it's running, with one terminal in it.
+# Usage: herdr_terminal <address> <agent's status> <agent's directory>
+# The shell the agent was started from is in the home directory.
+herdr_terminal() {
+	export XDG_STATE_HOME=$HOME/.local/state
+	mkdir -p "$XDG_STATE_HOME/herdr-core/default"
+	touch "$XDG_STATE_HOME/herdr-core/default/default.sock"
+	jq -n --arg address "$1" --arg status "$2" --arg home "$HOME" \
+		'{terminals: [{address: $address, status: $status, cwd: $home}, {address: "t99", cwd: $home}]}' \
+		>"$BATS_TEST_TMPDIR/hc-ls"
+	jq -n --arg cwd "$3" --arg home "$HOME" '{cwd: $home, foreground: {cwd: $cwd}}' \
+		>"$BATS_TEST_TMPDIR/hc-get"
+	cat >"$BATS_TEST_TMPDIR/stubs/hc" <<STUB
+#!/bin/sh
+cat "$BATS_TEST_TMPDIR/hc-\$1"
 STUB
-	chmod +x "$BATS_TEST_TMPDIR/stubs/rex"
-	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
 }
 
-# Fails when the fake rex was called with a line matching the pattern. A bare
-# `! grep` can't fail a bats test anywhere but on its last line.
-not_logged() {
-	if [ -f "$REX_LOG" ] && grep -q -- "$1" "$REX_LOG"; then
-		echo "rex was called with: $(grep -- "$1" "$REX_LOG")"
-		return 1
-	fi
-}
-
-# Waits up to five seconds for the fake rex to be called with exactly this
-# line, for worktrunk's post-* hooks, which run in the background.
-eventually_logged() {
-	local tries=0
-	while ! { [ -f "$REX_LOG" ] && grep -qxF -- "$1" "$REX_LOG"; }; do
-		tries=$((tries + 1))
-		if [ "$tries" -gt 50 ]; then
-			echo "rex was never called with: $1"
-			return 1
-		fi
-		sleep 0.1
-	done
-}
-
-# Waits up to five seconds for worktrunk's background post-switch hook on the
-# path to finish: it has listed tabs (after pre-start did once) and no
-# rex-worktree for the path runs any more.
-wait_for_post_switch() {
-	local path=$1 tries=0 listed
-	while true; do
-		listed=$(grep -c '^window ls' "$REX_LOG" 2>/dev/null || true)
-		if [ "${listed:-0}" -ge 2 ] && ! pgrep -f "rex-worktree open.*$path" >/dev/null; then
-			return 0
-		fi
-		tries=$((tries + 1))
-		if [ "$tries" -gt 50 ]; then
-			echo "worktrunk's post-switch hook on $path never finished"
-			return 1
-		fi
-		sleep 0.1
-	done
-}
-
-# Usage: rex_replies "client ls" <<<'{"clients": ...}'
-rex_replies() {
-	cat >"$REX_REPLIES/$1"
-}
-
-# Makes the fake rex list sessions with these labels, as session:<label>.
-rex_sessions() {
-	local label sessions='[]'
-	for label in "$@"; do
-		sessions=$(jq -c --arg label "$label" '. + [{session_id: ("session:" + $label), label: $label}]' <<<"$sessions")
-	done
-	jq -n --argjson sessions "$sessions" '{sessions: $sessions}' | rex_replies ls
-}
-
-# Makes the fake rex list windows (tabs) with these labels, as window:<label>,
-# each with the focused block block:<label>, whichever session is asked for.
-rex_windows() {
-	local label windows='[]'
-	for label in "$@"; do
-		windows=$(jq -c --arg label "$label" '. + [{window_id: ("window:" + $label), label: $label, focused_block_id: ("block:" + $label)}]' <<<"$windows")
-	done
-	jq -n --argjson windows "$windows" '{windows: $windows}' | rex_replies "window ls"
+# Runs the test as if in a terminal of the herdr app, with a fake herdr-app
+# that logs each call to $HERDR_LOG.
+stub_herdr_app() {
+	export HC_TERMINAL_ID=t1
+	export HERDR_LOG=$BATS_TEST_TMPDIR/herdr.log
+	touch "$HERDR_LOG"
+	cat >"$BATS_TEST_TMPDIR/stubs/herdr-app" <<'STUB'
+#!/bin/sh
+echo "$*" >>"$HERDR_LOG"
+STUB
 }
 
 # Puts a fake gh on PATH. `gh pr view <n>` answers with the state set by

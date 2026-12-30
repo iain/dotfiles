@@ -48,10 +48,10 @@ mise run upgrade [-n]  # upgrade everything and clean up
 
 ## Worktrees
 
-- Scripts make worktrees only through `bin/worktree`, which uses worktrunk (`wt`). Its hooks (`config/worktrunk/config.toml`) call `bin/rex-worktree` to give each worktree a tab or session in Rex.
-- When Claude runs `wt` (`CLAUDECODE` is set), the worktree gets no tab; `/spinoff` opens one itself.
+- Scripts make worktrees only through `bin/worktree`, which uses worktrunk (`wt`). The herdr app makes its own, in the same folder (`HERDR_SETTINGS` in `bin/dotfiles-setup`).
+- Every `hc` command, even `hc server status`, starts herdr's core when it isn't running. A script that only wants to look checks for its socket first, as `bin/git-cleanup` does.
 - `config/fish/functions/wt.fish` and `completions/wt.fish` are worktrunk's own. Don't run `wt config shell install fish`, which would write through the links.
-- In tests, `rex` is a stub that reports no server (`test/test_helper.bash`). Never let a test reach the real one, which would open and close real tabs.
+- In tests, `hc` and `herdr-app` are stubs that report herdr isn't running (`test/test_helper.bash`). Never let a test reach the real ones, which would open and close real spaces.
 
 ## Pitchfork
 

@@ -7,29 +7,7 @@
 # URL labels can't hold either.
 worktree-path = "~/Code/worktrees/{{ repo }}/{{ branch | sanitize | lower | replace('.', '-') | replace('_', '-') | replace('+', '-') }}"
 
-# Each worktree has a place in Rex (bin/rex-worktree): a tab in the repo's
-# session, or a session of its own once `wt session` promoted it. wt switch
-# brings it to the front, so the shell that ran it stays where it is. Not when
-# Claude runs wt (CLAUDECODE is set): it works on in the pane it's in, and
-# /spinoff opens the tab for the worktrees it hands to a new session itself.
-[switch]
-cd = false
-
-# Blocking, so the tab exists once wt switch --create returns.
-[pre-start]
-rex = "[ -n \"${CLAUDECODE:-}\" ] || rex-worktree open --no-focus '{{ worktree_path }}' >/dev/null"
-
-[post-switch]
-rex = "[ -n \"${CLAUDECODE:-}\" ] || rex-worktree open '{{ worktree_path }}' >/dev/null"
-
-# Not pre-remove: run from the worktree's own tab, closing it would kill
-# wt remove halfway. The directory is gone by now, hence the main checkout.
-[post-remove]
-rex = "rex-worktree close '{{ worktree_path }}' '{{ primary_worktree_path }}'"
-
 [aliases]
-# Moves the current worktree's tab into a session of its own.
-session = "rex-worktree promote '{{ worktree_path }}'"
 # Between tickets: catches up with the default branch, detached (it's checked
 # out in the main worktree), and restarts the daemons on the new config.
 fresh = "git fetch origin && git switch --detach 'origin/{{ default_branch }}' && mise daemons restart"

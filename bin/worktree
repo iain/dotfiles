@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Usage: worktree new [--focus] <branch> [name]
-#        worktree pr [--focus] <number>
+# Usage: worktree new <branch> [name]
+#        worktree pr <number>
 #        worktree rm <path>
 #
 # The one place scripts make worktrees, so Claude, /spinoff and the shell
 # share one layout, ~/Code/worktrees/<repo>/<branch-or-name-slug>, the same as
-# worktrunk's (config/worktrunk/config.toml). They're made with wt, so its
-# hooks run: each worktree gets a tab in Rex, unless Claude makes it. Prints
-# the path as the last line of stdout; everything else goes to stderr.
+# worktrunk's (config/worktrunk/config.toml) and herdr's. They're made with wt,
+# so a repo's own hooks run. Prints the path as the last line of stdout;
+# everything else goes to stderr.
 set -euo pipefail
 
 usage() {
@@ -58,14 +58,7 @@ new() {
 		fi
 	fi
 
-	show_if_asked "$path"
 	echo "$path"
-}
-
-show_if_asked() {
-	if [ "$focus" = --focus ]; then
-		REX_WORKTREE_FOCUS=1 rex-worktree open "$1" >/dev/null
-	fi
 }
 
 pr() {
@@ -81,7 +74,6 @@ pr() {
 		path=$(path_for "$root" "$branch")
 		add_pr_checkout "$root" "$number" "$branch" "$path"
 	fi
-	show_if_asked "$path"
 	echo "$path"
 }
 
@@ -100,9 +92,8 @@ add_pr_checkout() {
 }
 
 # Never forces: a checkout with uncommitted or untracked files stays on disk
-# and the removal fails, so nothing is lost silently. worktrunk's hooks close
-# the worktree's tab or session in Rex. The branch goes by this script's rule
-# rather than worktrunk's "merged", which a review branch never is.
+# and the removal fails, so nothing is lost silently. The branch goes by this
+# script's rule rather than worktrunk's "merged", which a review branch never is.
 remove() {
 	local path=${1:-} root branch
 	if [ -z "$path" ]; then
@@ -134,14 +125,6 @@ has_own_commits() {
 
 command=${1:-}
 shift || true
-# worktrunk's hooks give each worktree a tab in Rex (bin/rex-worktree), but
-# leave the app where it is: --focus is for that.
-export REX_WORKTREE_FOCUS=0
-focus=--no-focus
-if [ "${1:-}" = "--focus" ]; then
-	focus=--focus
-	shift
-fi
 case "$command" in
 	new) new "$@" ;;
 	pr) pr "$@" ;;

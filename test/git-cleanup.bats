@@ -81,28 +81,10 @@ setup() {
 	[ "$status" -ne 0 ]
 }
 
-@test "closes a merged review's tab in Rex along with its worktree" {
-	pull_request_state 7 MERGED
-	stub_rex
-	rex_sessions app
-	rex_windows app pr-7
-
-	run git-cleanup
-
-	[ "$status" -eq 0 ]
-	[ ! -d "$HOME/Code/worktrees/app/pr-7" ]
-	eventually_logged "window close -s session:app window:pr-7"
-}
-
-# Claude reports its state to the terminal, which Rex keeps per pane.
+# The agent's own directory counts, not that of the shell it was started from.
 @test "keeps a merged review's worktree while an agent works in it" {
 	pull_request_state 7 MERGED
-	stub_rex
-	echo "block:agent" | rex_replies "block ls"
-	# One reply serves both block calls: process, then program_status.
-	rex_replies "block call" <<JSON
-{"foreground": {"cwd": "$HOME/Code/worktrees/app/pr-7/src"}, "records": [{"state": "working", "app": "claude-code"}]}
-JSON
+	herdr_terminal t3 working "$HOME/Code/worktrees/app/pr-7/src"
 
 	run git-cleanup
 
@@ -110,18 +92,42 @@ JSON
 	[[ "$output" == *"pr-7: an agent is still working in $HOME/Code/worktrees/app/pr-7, skipping"* ]]
 }
 
-# Rex answers from any terminal, not just its own panes.
-@test "keeps a busy agent's worktree when run outside Rex too" {
+@test "keeps a merged review's worktree while an agent waits for input in it" {
 	pull_request_state 7 MERGED
-	stub_rex
-	unset REX_BLOCK
-	echo "block:agent" | rex_replies "block ls"
-	rex_replies "block call" <<JSON
-{"foreground": {"cwd": "$HOME/Code/worktrees/app/pr-7"}, "records": [{"state": "blocked", "app": "claude-code"}]}
-JSON
+	herdr_terminal t3 blocked "$HOME/Code/worktrees/app/pr-7"
 
 	run git-cleanup
 
 	[ -d "$HOME/Code/worktrees/app/pr-7" ]
 	[[ "$output" == *"pr-7: an agent is still working in $HOME/Code/worktrees/app/pr-7, skipping"* ]]
+}
+
+@test "removes a merged review's worktree when the agent in it is done" {
+	pull_request_state 7 MERGED
+	herdr_terminal t3 idle "$HOME/Code/worktrees/app/pr-7"
+
+	git-cleanup
+
+	[ ! -d "$HOME/Code/worktrees/app/pr-7" ]
+}
+
+# herdr also lists the terminals of other machines, which can have the same paths.
+@test "ignores a busy agent on another machine" {
+	pull_request_state 7 MERGED
+	herdr_terminal m1/t3 working "$HOME/Code/worktrees/app/pr-7"
+
+	git-cleanup
+
+	[ ! -d "$HOME/Code/worktrees/app/pr-7" ]
+}
+
+# Any hc command starts herdr's core when it isn't running.
+@test "doesn't start herdr to look for agents" {
+	pull_request_state 7 MERGED
+	herdr_terminal t3 working "$HOME/Code/worktrees/app/pr-7"
+	rm "$XDG_STATE_HOME/herdr-core/default/default.sock"
+
+	git-cleanup
+
+	[ ! -d "$HOME/Code/worktrees/app/pr-7" ]
 }

@@ -17,10 +17,9 @@
 # A worktree on a detached HEAD is removable when that HEAD is the commit a
 # merged pull request ended on.
 #
-# Worktrees are removed with wt, whose hooks close their tab or session in
-# Rex. Worktrees with uncommitted changes, or with an agent still working or
-# waiting for input in them (as Rex reports it), are skipped; the current
-# branch and the default branch are never deleted.
+# Worktrees with uncommitted changes, or with an agent still working or waiting
+# for input in them (as herdr reports it), are skipped; the current branch and
+# the default branch are never deleted.
 
 set -euo pipefail
 
@@ -31,8 +30,8 @@ usage() {
 Usage: $PROG [-n|--dry-run] [-h|--help]
 
 Delete local branches whose pull request was merged, or that are merged into
-the default branch, removing any attached worktrees and their Rex tabs
-first. Worktrees with uncommitted changes or a busy agent are skipped.
+the default branch, removing any attached worktrees first. Worktrees with
+uncommitted changes or a busy agent are skipped.
 
 Options:
   -n, --dry-run   Show what would happen. Still fetches from the remotes,
@@ -116,22 +115,23 @@ else
 	echo "$PROG: warning: local $default_branch not found, skipping --merged check" >&2
 fi
 
-# The working directories of Rex's terminals in which an agent is working or
-# waiting for input, one per line. Claude reports that state to its terminal
-# itself, and Rex keeps it per pane.
+# The working directories of the agents in herdr that are working or waiting for
+# input, one per line. An address with a slash is a terminal on another machine.
 busy_agent_dirs() {
-	local block
-	for block in $(rex block ls --all --quiet --short=false); do
-		if rex block call -b "$block" program_status | jq -e 'any(.records[]?; .state == "working" or .state == "blocked")' >/dev/null; then
-			rex block call -b "$block" process | jq -r '.foreground.cwd // empty'
-		fi
+	local terminal
+	for terminal in $(hc ls --json | jq -r '
+		.terminals[]
+		| select(.status == "working" or .status == "blocked")
+		| .address
+		| select(contains("/") | not)'); do
+		hc get "$terminal" --json | jq -r '.foreground.cwd // empty'
 	done
 }
 
-# Asked from any terminal, while Rex runs. Empty otherwise: Rex can't see
-# agents running elsewhere.
+# Every hc command starts herdr's core when it isn't running, so look for its
+# socket first. Agents running outside herdr aren't found.
 busy_agents=""
-if command -v rex >/dev/null && rex --autostart=false ls --quiet >/dev/null 2>&1; then
+if [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-core/default/default.sock" ]; then
 	busy_agents=$(busy_agent_dirs 2>/dev/null || true)
 fi
 
@@ -267,8 +267,7 @@ remove_worktree() {
 		return 1
 	fi
 
-	# Through wt, whose hooks close the worktree's tab or session in Rex. The
-	# branch stays: the caller decides about it by its own rules.
+	# The branch stays: the caller decides about it by its own rules.
 	echo "$branch: removing worktree $wt"
 	if ! run wt remove "$wt" --no-delete-branch --foreground --yes; then
 		echo "$branch: failed to remove worktree, skipping" >&2

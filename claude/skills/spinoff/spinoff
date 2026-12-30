@@ -1,27 +1,26 @@
 #!/usr/bin/env bash
 # Usage: spinoff <branch> <name> [file...] < brief
 #
-# Spin work off into its own tab in Rex: a fresh worktree of the current repo
-# in a directory called <name>, which it opens as a tab in the
-# repo's session without bringing it to the front, with a new Claude session
-# in it that starts on the brief from stdin. Each file, a path relative to the
-# repo root, is copied to the same path in the worktree: a checkout only
-# brings tracked files, and a plan in a gitignored directory would stay
-# behind. Prints the worktree path.
+# Spin work off into its own space in herdr: a fresh worktree of the current
+# repo in a directory called <name>, with a new Claude session in it that
+# starts on the brief from stdin. The space opens in the background. Each file,
+# a path relative to the repo root, is copied to the same path in the worktree:
+# a checkout only brings tracked files, and a plan in a gitignored directory
+# would stay behind. Prints the worktree path.
 set -euo pipefail
 
 branch=${1:?usage: spinoff <branch> <name> [file...] < brief}
 name=${2:?usage: spinoff <branch> <name> [file...] < brief}
 shift 2
 
-if [ -z "${REX_BLOCK:-}" ]; then
-	echo "spinoff: not running inside Rex" >&2
+if [ -z "${HC_TERMINAL_ID:-}" ]; then
+	echo "spinoff: not running inside herdr" >&2
 	exit 1
 fi
 
 repo_root=$(git rev-parse --show-toplevel)
 
-# Its tab runs something already, which the prompt would be typed into.
+# Someone is at work there already, such as the Claude that called this.
 if grep -qxF "branch refs/heads/$branch" < <(git worktree list --porcelain); then
 	echo "spinoff: $branch is checked out already, pick a new branch" >&2
 	exit 1
@@ -42,21 +41,19 @@ for file in "$@"; do
 	cp "$repo_root/$file" "$worktree/$file"
 done
 
-# The brief goes in a file and the prompt only points at it, as a prompt
-# typed into the tab's shell can't hold newlines. The worktree's own git dir
-# keeps the file out of commits, and it goes when the worktree does.
+# The prompt only points at the brief, so the session can read it again later.
+# The worktree's own git dir keeps the file out of commits, and it goes when
+# the worktree does.
 brief=$(git -C "$worktree" rev-parse --path-format=absolute --git-path spinoff-brief.md)
 cat >"$brief"
 
-# Typed into the tab's shell rather than run as the tab's program, so the
-# shell is still there when Claude exits.
-terminal=$(rex-worktree open --no-focus "$worktree")
-if [ -z "$terminal" ]; then
-	echo "spinoff: created $worktree, but its Claude session did not start: it has no tab in Rex" >&2
-	exit 1
-fi
-# -b alone only finds tabs in the caller's own session, and the new tab can be in another.
-rex send -s "$terminal" -b "$terminal" "claude 'Read $brief: it is your brief for this task.'"
-rex send-key -s "$terminal" -b "$terminal" enter
+# Without a name, so herdr names the space after the worktree's directory and
+# lists it under its repo. It prints its errors on stdout.
+herdr-app "do" space.new "$(jq -nc --arg folder "$worktree" --arg brief "$brief" '{
+	folder: $folder,
+	argv: ["claude"],
+	task: "Read \($brief): it is your brief for this task.",
+	focus: false
+}')" >&2
 
 echo "$worktree"

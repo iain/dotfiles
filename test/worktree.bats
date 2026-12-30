@@ -44,19 +44,6 @@ setup() {
 	[ "$(last_line)" = "$HOME/Code/worktrees/app/pr-7" ]
 }
 
-@test "pr gives the review worktree a tab in Rex" {
-	open_pull_request 7
-	stub_rex
-	rex_sessions app
-	rex_windows app
-	echo '{"window_id": "window:pr-7", "block_ids": ["block:pr-7"]}' | rex_replies "window new"
-	cd "$REPO"
-
-	worktree pr 7
-
-	grep -qxF "window new -s session:app pr-7 --cwd $HOME/Code/worktrees/app/pr-7 --focus=false --json" "$REX_LOG"
-}
-
 @test "new branches from the just-fetched default branch, without an upstream" {
 	newest=$(advance_origin_main)
 	cd "$REPO"
@@ -114,50 +101,6 @@ setup() {
 	[ "$(last_line)" = "$HOME/Code/worktrees/app/feature" ]
 }
 
-@test "--focus brings the worktree's tab to the front" {
-	stub_rex
-	rex_sessions app
-	rex_windows app feature
-	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
-	cd "$REPO"
-
-	worktree new --focus feature
-
-	grep -qxF -- "-C client:mac do session.select session_id=session:app window_id=window:feature" "$REX_LOG"
-}
-
-# Through worktrunk's hooks, which leave the app where it is: worktrees made
-# this way are mostly for agents.
-@test "new gives the worktree a tab in Rex named after its directory, in the background" {
-	stub_rex
-	rex_sessions app
-	rex_windows app
-	echo '{"window_id": "window:short", "block_ids": ["block:short"]}' | rex_replies "window new"
-	echo '{"clients": [{"client_id": "client:mac", "info": {"kind": "app"}}]}' | rex_replies "client ls"
-	cd "$REPO"
-
-	worktree new iain/long-branch-name short
-	wait_for_post_switch "$HOME/Code/worktrees/app/short"
-
-	grep -qxF "window new -s session:app short --cwd $HOME/Code/worktrees/app/short --focus=false --json" "$REX_LOG"
-	not_logged "session.select"
-}
-
-# Claude works on in the pane it's in. The sleep is for the post-switch hook,
-# which runs in the background and would make the tab as well.
-@test "new gives a worktree that Claude makes no tab in Rex" {
-	stub_rex
-	rex_sessions app
-	rex_windows app
-	cd "$REPO"
-
-	CLAUDECODE=1 worktree new feature
-	sleep 1
-
-	[ -d "$HOME/Code/worktrees/app/feature" ]
-	not_logged "^window new"
-}
-
 @test "rm removes a worktree and its branch when the branch has nothing of its own" {
 	cd "$REPO"
 	path=$(worktree new feature | tail -n 1)
@@ -190,17 +133,4 @@ setup() {
 
 	[ ! -d "$path" ]
 	git rev-parse --verify --quiet refs/heads/feature
-}
-
-@test "rm closes the worktree's tab in Rex along with it" {
-	cd "$REPO"
-	path=$(worktree new feature | tail -n 1)
-	stub_rex
-	rex_sessions app
-	rex_windows app feature
-
-	run worktree rm "$path"
-
-	[ "$status" -eq 0 ]
-	eventually_logged "window close -s session:app window:feature"
 }

@@ -124,7 +124,7 @@ config/
   git/                — git config, global ignore, diff attributes, allowed signers
   ghostty/config      — terminal appearance and keybinds
   rex/init.lua        — Rex key bindings and config
-  worktrunk/config.toml — wt: worktree layout, hooks that give each worktree a Rex tab
+  worktrunk/config.toml — wt: worktree layout and aliases
   mise/config.toml    — global mise settings, XDG + tool storage env vars, pinned tools (languages, jdx's CLIs, kubectl, uv, yq)
   sol/scripts/        — Sol launcher commands (caffeinate, Docker, test data, …)
   colima/             — settings for new Colima VMs
@@ -137,9 +137,8 @@ rc/
 bin/
   dotfiles-setup      — per-machine setup driven by mise tasks (identity, Claude, Sol, herdr, signing)
   pitchfork-supervisor — starts the pitchfork supervisor as the user for its LaunchAgent
-  worktree            — creates, opens and removes git worktrees as Rex tabs
+  worktree            — creates and removes git worktrees
   git-cleanup         — removes review worktrees once their PR is merged or closed
-  rex-worktree        — gives a worktree its Rex tab or session (wt's hooks)
   caffeine, colima-notify — keep the Mac awake; start or stop Colima, for Sol
   bsn, iban           — Dutch test data
 claude/
