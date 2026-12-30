@@ -6,3 +6,6 @@
 config/fish/config.local.fish
 docs/superpowers/
 .claude/
+# Written by the herdr app into a mod it loads
+config/herdr-app/mods/*/gpui-kit.d.ts
+config/herdr-app/mods/*/jsconfig.json

@@ -38,7 +38,7 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b88
 # each machine's own file, which `dotfiles-setup claude` merges the tracked
 # one into: Claude writes to it, and each machine adds its own settings.
 [dotfiles]
-"~/.config"    = { source = "config", mode = "symlink-each", exclude = ["config.local.example"] }  # config/  → ~/.config/
+"~/.config"    = { source = "config", mode = "symlink-each", exclude = ["config.local.example", "herdr-app"] }  # config/  → ~/.config/
 "~/.claude"    = { source = "claude", mode = "symlink-each", exclude = ["settings.json"] }  # claude/  → ~/.claude/
 "~/.local/bin" = { source = "bin",    mode = "symlink-each" }  # bin/     → ~/.local/bin/
 # Spectral themes are generated in the spectral repo, cloned above. Ghostty's
@@ -49,6 +49,10 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b88
 # File by file: the app writes type definitions beside a mod's own files, which
 # would dirty the checkout and stop the next bootstrap.
 "~/.config/herdr-app/mods/wt" = { source = "~/Code/herdr-wt/mods/wt", mode = "symlink-each" }
+# My own mod, as one link: the app refuses a mod that imports a file from outside
+# its folder, which a link to each file amounts to.
+# It doesn't notice changes in a linked mod: remove and remake the link to reload.
+"~/.config/herdr-app/mods/pull-requests" = { source = "config/herdr-app/mods/pull-requests" }
 # rc/* → ~/.<name>: the dot-prefix rename can't be expressed by symlink-each,
 # so these are individual whole-file symlinks (mode defaults to symlink).
 "~/.editorconfig" = { source = "rc/editorconfig" }
