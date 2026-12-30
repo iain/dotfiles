@@ -168,8 +168,8 @@ export default class PullRequests extends View {
     openOverlay({ mod: "pull-requests", kind: "popup", width: 190, height: 136, props: { menu: true, pr, worktree } });
   }
 
-  // My own branch is for working on. Someone else's gets a review branch from
-  // bin/worktree, which can't be pushed by accident. Both run wt's hooks.
+  // A fork's branch can have the name of an unrelated local one, so it gets a
+  // pr-<number> branch from bin/worktree. Both ways run wt's hooks.
   create(pr, cx) {
     if (this.creating.has(pr.number)) return;
     this.creating.add(pr.number);
@@ -177,10 +177,10 @@ export default class PullRequests extends View {
     cx.spawn(async (cx) => {
       const options = { cwd: this.folder(), timeout: 600_000 };
       try {
-        if (pr.author?.login === this.me) {
-          await output("wt", ["switch", `pr:${pr.number}`, "--no-cd", "--yes"], options);
-        } else {
+        if (pr.isCrossRepository) {
           await output("worktree", ["pr", String(pr.number)], options);
+        } else {
+          await output("wt", ["switch", `pr:${pr.number}`, "--no-cd", "--yes"], options);
         }
         await this.readWorktrees();
         const worktree = worktreeOf(pr, this.worktrees);
