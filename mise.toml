@@ -117,6 +117,7 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 "brew:fastfetch"       = "latest"   # system info display
 "brew:gping"           = "latest"   # ping with a graph
 "brew:hyperfine"       = "latest"   # CLI benchmarking
+"brew:macmon"          = "latest"   # Apple Silicon power, temperature and GPU monitor
 "brew:procs"           = "latest"   # modern ps replacement
 "brew:tokei"           = "latest"   # code statistics by language
 # databases
