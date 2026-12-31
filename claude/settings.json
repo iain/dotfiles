@@ -3,6 +3,11 @@
     "MCP_PROTOCOL_NEGOTIATION": "legacy",
     "PLAYWRIGHT_MCP_HEADLESS": "true"
   },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
     "defaultMode": "auto"
   },
