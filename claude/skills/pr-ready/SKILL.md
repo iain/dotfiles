@@ -46,7 +46,7 @@ Merge everything into one list, joining findings that share a cause. Then read t
 | **Follow up** | A real problem that was there before this PR, with a concrete way it goes wrong |
 | **Ask** | The answer is a product or design decision only the user can make |
 
-Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise it's a follow-up. A pre-existing nit, or one without a concrete failure, is a reject.
+Pre-existing problems should get solved, just not by growing this PR. Fix one here only when the PR makes it worse or easier to hit, or when it is small and in code the PR already changes. Otherwise it's a follow-up. So is an `impeccable` finding whose fix would change the design system: its tokens, shared components or `DESIGN.md`. A pre-existing nit, or one without a concrete failure, is a reject.
 
 Invoke `follow-ups` with `add` for the follow-ups, the rejected pre-existing problems that aren't nits, with the reason, and what was learned about entries already on the list. Set a follow-up that touches code this PR changes to `waiting` for `#<n>`, with this PR's number. Don't start on any of them here.
 

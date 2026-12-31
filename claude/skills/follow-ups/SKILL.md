@@ -61,13 +61,16 @@ Adding by itself never starts the work: only a session that is doing a topic pic
 
 ## Do
 
-Only do topics the user chose, or single entries if they chose those. If it isn't clear which, show the list and ask. Choosing is the user's approval to commit, push and open PRs for them, and to run `pr-ready` on those PRs, which marks them ready for review. That includes entries that join along the way. Never pick up a parked entry, or one that needs a decision from the user, without asking.
+Only do topics the user chose, or single entries if they chose those. If it isn't clear which, show the list and ask. Choosing is the user's approval to commit, push and open PRs for them, and to run the ready skill on those PRs, which marks them ready for review. That includes entries that join along the way. Never pick up a parked entry, or one that needs a decision from the user, without asking.
+
+The **ready skill** takes a PR to ready for review. It's the repo's own when it has one (`pr-ship` in the monorepo), otherwise `pr-ready`.
 
 ### Start
 
 1. Finish the PR this session is working on, including its CI.
 2. Run `snag sync`. Then run `git-cleanup -n`, and if it lists branches or worktrees whose work has landed, offer to run `git-cleanup`. Don't wait for the answer.
 3. Pick the checkout for the whole run. That's the current one, unless it has uncommitted changes or another session is working in it. In that case make one worktree with `worktree new <branch> <name>`, which prints its path; `<name>` is one to three kebab-case words. Switch to it with `EnterWorktree` and that `path`. If that's refused, work with absolute paths and `git -C`.
+4. When the ready skill needs a review mode, such as `pr-ship`'s Ship, Show or Ask, ask for it once and pass it for every PR of this run. The skill can still insist on a stricter one.
 
 ### Each PR
 
@@ -81,8 +84,9 @@ Do one PR at a time, the most harmful topic first.
 6. Check that each problem still exists there. If one doesn't, remove its entry with `snag done <n>` and say so.
 7. Fix them test-first, with a commit per problem. If the PR outgrows its title, set the entries that aren't started back to `open`.
 8. Push, open a draft PR the way the repo's instructions say, and run `snag sync`, which finds the PR.
-9. Invoke `pr-ready`. Don't switch branches until this PR's CI is done, or you stopped on it, as a failure needs this branch. While waiting, you can read the code for the next PR, without editing.
-10. When the topic has nothing left to do now, say how it went in one line, such as "Sync cache: 4 done, 2 added, 11 left on the list". If the list keeps growing after several topics, say so, and check whether it's time to step back.
+9. Invoke the ready skill with the `Skill` tool, for every PR, also when you ran it earlier in this session. Do the same for each skill it tells you to invoke. Never do their steps from memory, or replace them with review agents of your own: after a few PRs that quietly drops steps.
+10. Don't switch branches, claim entries or start on the next PR, also not in another worktree, until this PR's CI is done, or you stopped on it, as a failure needs this branch. While waiting, you can read the code for the next PR, without editing.
+11. When the topic has nothing left to do now, say how it went in one line, such as "Sync cache: 4 done, 2 added, 11 left on the list". If the list keeps growing after several topics, say so, and check whether it's time to step back.
 
 ### Step back at the third with the same cause
 
@@ -97,8 +101,8 @@ Three problems with the same cause mean the design invites them, and fixing them
 
 They go on the list, and then the rules below say when they're done. Claim one with `snag take` when you start on it.
 
-- **It fits together with this PR's entries, and `pr-ready` hasn't started:** do it in this PR, if there's room by the rule in step 2.
-- **It has the same topic, but doesn't fit in this PR, or `pr-ready` has started:** it goes in a next PR on this topic. Otherwise the review never ends. Problems this PR causes or makes worse are still fixed in it.
+- **It fits together with this PR's entries, and the ready skill hasn't started:** do it in this PR, if there's room by the rule in step 2.
+- **It has the same topic, but doesn't fit in this PR, or the ready skill has started:** it goes in a next PR on this topic. Otherwise the review never ends. Problems this PR causes or makes worse are still fixed in it.
 - **It belongs to another chosen topic:** it's done with that topic.
 - **It belongs to none of them:** if the user chose all, its topic joins the end of the queue. If they chose some, it stays on the list.
 
