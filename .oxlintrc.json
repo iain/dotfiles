@@ -1,6 +1,7 @@
 {
   "plugins": ["import", "oxc", "unicorn"],
   "categories": { "correctness": "error" },
+  "globals": { "console": "readonly" },
   "rules": {
     "import/named": "error",
     "no-undef": "error"

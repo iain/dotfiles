@@ -30,7 +30,7 @@ LC_ALL=en_US.UTF-8
 #
 # This is the jq of macOS, as the one on PATH can be a mise shim, which adds
 # almost 80 ms to every redraw.
-IFS=$'\x1f' read -r dir model effort used tokens size pct cents fast pr r5 r7 < <(
+IFS=$'\x1f' read -r dir model effort used tokens size pct cents fast pr r5 r7 r5_reset r7_reset < <(
 	/usr/bin/jq -j '
     def human:
       if . == null then ""
@@ -51,6 +51,8 @@ IFS=$'\x1f' read -r dir model effort used tokens size pct cents fast pr r5 r7 < 
     , (.pr.number // "")
     , (.rate_limits.five_hour.used_percentage | whole)
     , (.rate_limits.seven_day.used_percentage | whole)
+    , (.rate_limits.five_hour.resets_at | whole)
+    , (.rate_limits.seven_day.resets_at | whole)
     ] | map(tostring) | join("\u001f")'
 )
 
@@ -311,4 +313,30 @@ for i in "${!texts[@]}"; do
 	out+="${colours[i]}${texts[i]}$reset"
 done
 printf '%s' "$out"
+
+# The herdr app's stats mod shows the usage limits too, and reads them from here:
+# a file for each window, with its percentage and when it resets.
+limits_dir=${XDG_STATE_HOME:-$HOME/.local/state}/claude-limits
+
+# An idle session keeps reporting the numbers of its last reply, so the newest
+# window counts, and within a window the highest percentage. The reset time can
+# differ a little between replies.
+save_limit() {
+	local file=$limits_dir/$1 pct=$2 reset=$3 old_pct=0 old_reset=0
+	if [ -z "$pct" ] || [ -z "$reset" ]; then
+		return
+	fi
+	[ -f "$file" ] && read -r old_pct old_reset <"$file"
+	if [ "$reset" -gt $((old_reset + 60)) ]; then
+		old_pct=0
+	elif [ "$reset" -lt $((old_reset - 60)) ]; then
+		return
+	fi
+	if [ "$pct" -ge "$old_pct" ]; then
+		[ -d "$limits_dir" ] || mkdir -p "$limits_dir"
+		printf '%s %s\n' "$pct" "$reset" >"$file"
+	fi
+}
+save_limit 5h "$r5" "$r5_reset"
+save_limit 7d "$r7" "$r7_reset"
 exit 0

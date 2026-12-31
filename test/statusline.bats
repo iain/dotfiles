@@ -6,7 +6,7 @@ setup() {
 	bats_require_minimum_version 1.5.0
 	HOME=$(mkdir -p "$BATS_TEST_TMPDIR/home" && cd "$BATS_TEST_TMPDIR/home" && pwd -P)
 	export HOME
-	unset STATUSLINE_NERDFONT COLUMNS
+	unset STATUSLINE_NERDFONT COLUMNS XDG_STATE_HOME
 	export GIT_CONFIG_NOSYSTEM=1
 	export GIT_CONFIG_GLOBAL=$HOME/.gitconfig
 	git config --global user.name Test
@@ -16,6 +16,9 @@ setup() {
 	mkdir -p "$BATS_TEST_TMPDIR/stubs"
 	printf '#!/bin/sh\necho m1\n' >"$BATS_TEST_TMPDIR/stubs/scutil"
 	chmod +x "$BATS_TEST_TMPDIR/stubs/scutil"
+	# A mise shim doesn't work without the real XDG_STATE_HOME.
+	printf '#!/bin/sh\nexec /usr/bin/jq "$@"\n' >"$BATS_TEST_TMPDIR/stubs/jq"
+	chmod +x "$BATS_TEST_TMPDIR/stubs/jq"
 	PATH=$BATS_TEST_TMPDIR/stubs:$PATH
 }
 
@@ -167,4 +170,41 @@ five_hour_limit() {
 	chmod +x "$BATS_TEST_TMPDIR/stubs/jq"
 
 	[ "$(plain '{"model": {"display_name": "Opus"}}')" = "m1  Opus" ]
+}
+
+# Usage: limits <five-hour percentage> <when it resets>
+limits() {
+	jq -n --argjson pct "$1" --argjson reset "$2" '{rate_limits: {five_hour: {used_percentage: $pct, resets_at: $reset}}}'
+}
+
+@test "saves the usage limits for the herdr app" {
+	statusline '{"rate_limits": {"five_hour": {"used_percentage": 3.6, "resets_at": 2000}, "seven_day": {"used_percentage": 40, "resets_at": 9000}}}'
+
+	[ "$(cat "$HOME/.local/state/claude-limits/5h")" = "3 2000" ]
+	[ "$(cat "$HOME/.local/state/claude-limits/7d")" = "40 9000" ]
+}
+
+@test "saves the usage limits in XDG_STATE_HOME" {
+	XDG_STATE_HOME=$HOME/state statusline "$(limits 3 2000)"
+
+	[ "$(cat "$HOME/state/claude-limits/5h")" = "3 2000" ]
+}
+
+@test "saves nothing without usage limits" {
+	statusline '{}'
+
+	[ ! -e "$HOME/.local/state/claude-limits" ]
+}
+
+# An idle session keeps reporting the numbers of its last reply.
+@test "an older session doesn't replace newer usage limits" {
+	statusline "$(limits 30 20000)"
+	statusline "$(limits 20 20000)"
+	[ "$(cat "$HOME/.local/state/claude-limits/5h")" = "30 20000" ]
+
+	statusline "$(limits 90 2000)"
+	[ "$(cat "$HOME/.local/state/claude-limits/5h")" = "30 20000" ]
+
+	statusline "$(limits 1 38000)"
+	[ "$(cat "$HOME/.local/state/claude-limits/5h")" = "1 38000" ]
 }
