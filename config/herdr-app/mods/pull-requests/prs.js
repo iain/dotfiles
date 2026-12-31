@@ -88,9 +88,22 @@ function stackedOn(pr, base) {
   }
 }
 
+// GitHub's search for the list, from the props of the mod.
+export function searchFor({ repository, search }) {
+  const scope = repository ? `repo:${repository}` : search;
+  return ["is:pr is:open involves:@me sort:created-desc", scope].filter(Boolean).join(" ");
+}
+
+function isBasedOn(pr, other) {
+  return other !== pr
+    && !other.isCrossRepository
+    && other.baseRepository.nameWithOwner === pr.baseRepository.nameWithOwner
+    && other.headRefName === pr.baseRefName;
+}
+
 // The rows of the list, with each stacked pull request under its base.
 export function stackRows(pullRequests) {
-  const baseOf = (pr) => pullRequests.find((other) => !other.isCrossRepository && other !== pr && other.headRefName === pr.baseRefName);
+  const baseOf = (pr) => pullRequests.find((other) => isBasedOn(pr, other));
   const rows = [];
   const add = (pr, depth) => {
     if (rows.some((row) => row.pr === pr)) return;
@@ -117,6 +130,40 @@ export function worktreesByBranch(porcelain) {
   return worktrees;
 }
 
+// Lists the git checkouts directly in a folder, for `sh -c`, in one go as they can
+// be on another machine. $1 is the folder, which can start with ~.
+export const LIST_CHECKOUTS = `
+case "$1" in
+  "~"*) folder="$HOME\${1#"~"}" ;;
+  *) folder="$1" ;;
+esac
+cd "$folder" || exit
+for checkout in "$PWD"/*/; do
+  if [ -d "$checkout/.git" ]; then
+    echo "checkout \${checkout%/}"
+    echo "origin $(git -C "$checkout" remote get-url origin 2>/dev/null)"
+    git -C "$checkout" worktree list --porcelain
+  fi
+done
+`;
+
+export function repositoryKey(nameWithOwner) {
+  return nameWithOwner.toLowerCase();
+}
+
+// From what LIST_CHECKOUTS prints: { "owner/name": { folder, worktrees } }.
+export function checkoutsByRepository(list) {
+  const checkouts = {};
+  for (const entry of list.split(/^checkout /m).slice(1)) {
+    const [folder, origin, ...worktrees] = entry.split("\n");
+    const repository = origin.match(/github\.com[:/](.+?)(\.git)?\/?$/)?.[1];
+    if (repository) {
+      checkouts[repositoryKey(repository)] = { folder, worktrees: worktreesByBranch(worktrees.join("\n")) };
+    }
+  }
+  return checkouts;
+}
+
 // bin/worktree names its review branches pr-<number>.
 export function worktreeOf(pr, worktrees) {
   const review = worktrees[`pr-${pr.number}`] ?? null;
@@ -128,11 +175,11 @@ export function worktreeOf(pr, worktrees) {
 }
 
 // A space is where its first terminal is now, or else where it was made.
-export function spaceIn(path, spaces, panes) {
+export function spaceIn(path, spaces, panes, machine = null) {
   const isInside = (space) => {
     const tabs = space.tabs.map((tab) => tab.id);
     const folder = panes.find((pane) => tabs.includes(pane.tab) && pane.cwd)?.cwd ?? space.folder;
     return folder === path || Boolean(folder?.startsWith(`${path}/`));
   };
-  return spaces.find((space) => !space.machine && isInside(space)) ?? null;
+  return spaces.find((space) => (space.machine ?? null) === machine && isInside(space)) ?? null;
 }

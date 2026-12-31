@@ -2,10 +2,11 @@
 # `herdr-app check ~/.config/herdr-app/mods/pull-requests`.
 
 # Prints the result of a JavaScript expression that can use the mod's functions.
+# Usage: evaluate <expression> [its process.argv[1]]
 evaluate() {
 	node --input-type=module -e "
 		import * as prs from '$BATS_TEST_DIRNAME/../config/herdr-app/mods/pull-requests/prs.js'
-		console.log(JSON.stringify($1))"
+		console.log(JSON.stringify($1))" -- "${2:-}"
 }
 
 # Usage: pull_request <checks, a JavaScript list> [more fields]
@@ -115,6 +116,18 @@ rows() {
 	[ "$(rows "[[3, 'c', 'main'], [2, 'b', 'a'], [1, 'a', 'b']]")" = '[[3,0,null],[2,0,"#1"],[1,1,"#2"]]' ]
 }
 
+@test "a pull request isn't stacked on one in another repository" {
+	app="{ baseRepository: { nameWithOwner: 'iain/app', defaultBranchRef: { name: 'main' } } }"
+	site="{ baseRepository: { nameWithOwner: 'iain/site', defaultBranchRef: { name: 'main' } } }"
+
+	[ "$(rows "[[3, 'c', 'b', $app], [2, 'b', 'main', $site]]")" = '[[3,0,"b"],[2,0,null]]' ]
+}
+
+@test "the list is of one repository, or of all that a search leaves" {
+	[ "$(evaluate "prs.searchFor({ repository: 'iain/app' })")" = '"is:pr is:open involves:@me sort:created-desc repo:iain/app"' ]
+	[ "$(evaluate "prs.searchFor({ search: '-org:work' })")" = '"is:pr is:open involves:@me sort:created-desc -org:work"' ]
+}
+
 @test "worktrees are found by their branch, without the detached ones" {
 	list='worktree /code/app\nHEAD 1\nbranch refs/heads/main\n\nworktree /trees/loose\nHEAD 2\ndetached\n\nworktree /trees/thing\nHEAD 3\nbranch refs/heads/iain/thing\n'
 
@@ -138,4 +151,36 @@ rows() {
 
 	[ "$(evaluate "prs.spaceIn('/trees/thing', $spaces, $panes).id")" = '"moved"' ]
 	[ "$(evaluate "prs.spaceIn('/trees/none', $spaces, $panes)")" = null ]
+}
+
+@test "a worktree on another machine only has spaces on that machine" {
+	spaces="[{ id: 'here', machine: null, folder: '/trees/thing', tabs: [] }, { id: 'there', machine: 'm1', folder: '/trees/thing', tabs: [] }]"
+
+	[ "$(evaluate "prs.spaceIn('/trees/thing', $spaces, [], 'm1').id")" = '"there"' ]
+	[ "$(evaluate "prs.spaceIn('/trees/thing', $spaces, []).id")" = '"here"' ]
+}
+
+@test "checkouts are found by the GitHub repository of their origin" {
+	list='checkout /code/app\norigin git@github.com:Iain/app.git\nworktree /code/app\nHEAD 1\nbranch refs/heads/main\n\nworktree /trees/thing\nHEAD 2\nbranch refs/heads/thing\n\ncheckout /code/site\norigin https://github.com/iain/site\nworktree /code/site\nHEAD 3\ndetached\n\n'
+
+	[ "$(evaluate "prs.checkoutsByRepository('$list')")" = '{"iain/app":{"folder":"/code/app","worktrees":{"main":"/code/app","thing":"/trees/thing"}},"iain/site":{"folder":"/code/site","worktrees":{}}}' ]
+}
+
+@test "checkouts without an origin on GitHub are left out" {
+	[ "$(evaluate "prs.checkoutsByRepository('checkout /code/local\norigin \nworktree /code/local\nbranch refs/heads/main\n\ncheckout /code/lab\norigin git@gitlab.com:iain/lab.git\n')")" = '{}' ]
+	[ "$(evaluate "prs.checkoutsByRepository('')")" = '{}' ]
+}
+
+# Runs the script the list runs, on real repositories.
+@test "the checkouts of a folder are listed with their worktrees" {
+	code="$BATS_TEST_TMPDIR/Code"
+	git init --quiet --initial-branch=main "$code/app"
+	git -C "$code/app" remote add origin git@github.com:iain/app.git
+	mkdir "$code/not a repository"
+
+	sh -c "$(evaluate "prs.LIST_CHECKOUTS" | jq -r .)" sh "$code" >"$BATS_TEST_TMPDIR/list"
+	HOME="$BATS_TEST_TMPDIR" sh -c "$(evaluate "prs.LIST_CHECKOUTS" | jq -r .)" sh "~/Code" >"$BATS_TEST_TMPDIR/list-from-home"
+
+	[ "$(evaluate "Object.keys(prs.checkoutsByRepository(process.argv[1]))" "$(cat "$BATS_TEST_TMPDIR/list")")" = '["iain/app"]' ]
+	diff "$BATS_TEST_TMPDIR/list" "$BATS_TEST_TMPDIR/list-from-home"
 }
