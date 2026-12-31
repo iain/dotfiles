@@ -1,6 +1,9 @@
 # The logic of the herdr app's pull request list. Its view needs the app itself:
 # `herdr-app check ~/.config/herdr-app/mods/pull-requests`.
 
+# macOS's bash 3.2 expands the braces of { a, b } in "$(evaluate "…")", quoted or not.
+set +o braceexpand
+
 # Prints the result of a JavaScript expression that can use the mod's functions.
 # Usage: evaluate <expression> [its process.argv[1]]
 # In "$(evaluate "…")", macOS's bash 3.2 expands braces with a comma, such as
