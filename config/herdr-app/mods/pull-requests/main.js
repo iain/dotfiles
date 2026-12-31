@@ -7,6 +7,7 @@
 // Their checkouts are found through the spaces, on every connected machine, and
 // remembered for when the space is closed. To also find those that never had one:
 //   { checkouts: the folder with the checkouts, machine: the one it's on, if not this one }
+// New worktrees are made on that machine too, when it has the repository.
 //
 // A click goes to the pull request's worktree, or opens the context menu when it
 // has none: only the menu leaves the app. The menu is this mod too, opened as a
@@ -138,7 +139,8 @@ export default class PullRequests extends View {
   }
 
   placeOf(pr) {
-    return placeOf(pr, this.checkouts, (worktree, machine) => Boolean(spaceIn(worktree, spaces(), panes(), machine)));
+    const hasSpace = (worktree, machine) => Boolean(spaceIn(worktree, spaces(), panes(), machine));
+    return placeOf(pr, this.checkouts, hasSpace, props().machine);
   }
 
   isStale() {

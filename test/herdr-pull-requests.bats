@@ -253,13 +253,14 @@ remember() {
 	[ "$(evaluate "prs.inOrder($found, $remembered).map(({ machine, folder }) => [machine, folder])")" = '[["m1","/app"],[null,"/app"],[null,"/other"]]' ]
 }
 
-# Usage: place <checkouts, each as [machine, branches with a worktree]> <machine with a space for it, or null>
+# Usage: place <checkouts, each as [machine, branches with a worktree]> <machine with a space for it, or null> [preferred machine]
 # Prints the machine of the chosen place and its worktree.
 place() {
 	evaluate "[prs.placeOf(
 		{ ...$(pull_request null), baseRepository: { nameWithOwner: 'Iain/app' } },
 		$1.map(([machine, branches, repository = 'iain/app']) => ({ repository, machine, folder: '/app', worktrees: Object.fromEntries(branches.map((branch) => [branch, '/trees/' + branch])) })),
 		(worktree, machine) => machine === $2,
+		${3:-undefined},
 	)].map((place) => place && [place.checkout.machine, place.worktree])[0]"
 }
 
@@ -272,6 +273,12 @@ place() {
 @test "without a worktree, its place is a checkout on this computer, or else the first" {
 	[ "$(place "[['m1', []], [null, []]]" "'m1'")" = '[null,null]' ]
 	[ "$(place "[['m2', []], ['m1', []]]" "'m1'")" = '["m2",null]' ]
+}
+
+@test "without a worktree, a checkout on the preferred machine goes first" {
+	[ "$(place "[[null, []], ['m2', []], ['m1', []]]" null "'m1'")" = '["m1",null]' ]
+	[ "$(place "[['m2', []], [null, []]]" null "'m1'")" = '[null,null]' ]
+	[ "$(place "[[null, ['iain/thing']], ['m1', []]]" "'m2'" "'m1'")" = '[null,"/trees/iain/thing"]' ]
 }
 
 @test "without a checkout of its repository, a pull request has no place" {

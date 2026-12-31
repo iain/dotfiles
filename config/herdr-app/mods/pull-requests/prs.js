@@ -196,8 +196,9 @@ export function worktreeOf(pr, worktrees) {
 }
 
 // Where a pull request can be opened, or null without a checkout of its repository.
-// The worktree is null when it has none there.
-export function placeOf(pr, checkouts, hasSpace) {
+// The worktree is null when it has none there, and then the checkout is where to
+// make one: on the preferred machine, if that has the repository.
+export function placeOf(pr, checkouts, hasSpace, preferredMachine = null) {
   const repository = repositoryKey(pr.baseRepository.nameWithOwner);
   const places = checkouts
     .filter((checkout) => checkout.repository === repository)
@@ -208,6 +209,7 @@ export function placeOf(pr, checkouts, hasSpace) {
   return withWorktree.find(({ checkout, worktree }) => hasSpace(worktree, checkout.machine))
     ?? withWorktree.find(isHere)
     ?? withWorktree[0]
+    ?? places.find(({ checkout }) => checkout.machine === preferredMachine)
     ?? places.find(isHere)
     ?? places[0]
     ?? null;
