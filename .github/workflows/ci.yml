@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
-      - run: brew install hk actionlint fish gitleaks rubocop shellcheck shfmt taplo zizmor
+      - run: brew install hk actionlint fish gitleaks jq oxlint rubocop shellcheck shfmt taplo zizmor
       - run: hk check --all
 
   test:

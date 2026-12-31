@@ -135,6 +135,7 @@ run = 'command -v brew >/dev/null 2>&1 || NONINTERACTIVE=1 /bin/bash -c "$(curl 
 # linters, run by hk (hk.pkl)
 "brew:actionlint"      = "latest"   # GitHub Actions workflows
 "brew:gitleaks"        = "latest"   # committed secrets
+"brew:oxlint"          = "latest"   # JavaScript
 "brew:rubocop"         = "latest"   # Ruby
 "brew:shellcheck"      = "latest"   # shell scripts, also used by ALE
 "brew:shfmt"           = "latest"   # shell formatting

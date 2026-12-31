@@ -50,4 +50,3 @@ shell-integration-features = ssh-env,ssh-terminfo
 # custom theme
 theme = dark:spectral-dark,light:spectral-light
 window-colorspace = display-p3
-

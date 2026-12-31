@@ -1,0 +1,8 @@
+{
+  "plugins": ["import", "oxc", "unicorn"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "import/named": "error",
+    "no-undef": "error"
+  }
+}

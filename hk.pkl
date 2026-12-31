@@ -21,6 +21,22 @@ local linters = new Mapping<String, Step> {
     glob = "**/*.fish"
     check = "for file in {{files}}; do fish --no-execute \"$file\" || exit 1; done"
   }
+  // The herdr mods. Its rules are in .oxlintrc.json.
+  ["oxlint"] = Builtins.ox_lint
+  ["json"] {
+    glob = "**/*.json"
+    check = "jq empty {{files}}"
+  }
+  // Also outside a merge, such as after a `git stash pop`.
+  ["conflict-markers"] = Builtins.check_merge_conflict
+  // In Markdown, two spaces at the end of a line are a line break.
+  ["trailing-whitespace"] = (Builtins.trailing_whitespace) {
+    exclude = "**/*.md"
+  }
+  ["final-newline"] = Builtins.newlines
+  ["executable"] = (Builtins.check_shebang_scripts_are_executable) {
+    glob = List("bin/**", "mise-tasks/**", "install.sh")
+  }
 }
 
 hooks {
