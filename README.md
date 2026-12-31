@@ -125,7 +125,7 @@ config/
   ghostty/config      — terminal appearance and keybinds
   rex/init.lua        — Rex key bindings and config
   worktrunk/config.toml — wt: worktree layout and aliases
-  herdr-app/mods/     — my mods for the herdr app: a list of my pull requests, linked to their worktrees
+  herdr-app/mods/     — my mods for the herdr app: a list of my pull requests, linked to their worktrees, and a dialog that disconnects machines
   mise/config.toml    — global mise settings, XDG + tool storage env vars, pinned tools (languages, jdx's CLIs, kubectl, uv, yq)
   sol/scripts/        — Sol launcher commands (caffeinate, Docker, test data, …)
   colima/             — settings for new Colima VMs

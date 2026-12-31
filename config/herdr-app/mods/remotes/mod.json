@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Machines",
+  "overlay": { "kind": "dialog", "width": 380, "height": 220 },
+  "palette": [
+    { "title": "Connect or disconnect a machine", "command": "mod.open", "args": { "name": "remotes" }, "words": "remote ssh reconnect" }
+  ]
+}

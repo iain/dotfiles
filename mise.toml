@@ -49,10 +49,11 @@ include = ["git::https://github.com/zvasva/mac-setup.git//bootstrap.toml?ref=b88
 # File by file: the app writes type definitions beside a mod's own files, which
 # would dirty the checkout and stop the next bootstrap.
 "~/.config/herdr-app/mods/wt" = { source = "~/Code/herdr-wt/mods/wt", mode = "symlink-each" }
-# My own mod, as one link: the app refuses a mod that imports a file from outside
+# My own mods, each as one link: the app refuses a mod that imports a file from outside
 # its folder, which a link to each file amounts to.
 # It doesn't notice changes in a linked mod: remove and remake the link to reload.
 "~/.config/herdr-app/mods/pull-requests" = { source = "config/herdr-app/mods/pull-requests" }
+"~/.config/herdr-app/mods/remotes" = { source = "config/herdr-app/mods/remotes" }
 # rc/* → ~/.<name>: the dot-prefix rename can't be expressed by symlink-each,
 # so these are individual whole-file symlinks (mode defaults to symlink).
 "~/.editorconfig" = { source = "rc/editorconfig" }
