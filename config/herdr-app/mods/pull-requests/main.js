@@ -251,32 +251,18 @@ export default class PullRequests extends View {
   row({ pr, depth, stackedOn }, t) {
     const { level, reason } = status(pr);
     const color = { blocked: t.ansi1, waiting: t.accent, review: t.ansi4, ready: t.ansi2, unknown: t.dim }[level];
-<<<<<<< Updated upstream
-    const worktree = worktreeOf(pr, this.worktrees);
-    const activeSpace = spaces().filter((space) => space.active);
-    const selected = Boolean(worktree && spaceIn(worktree, activeSpace, panes()));
-||||||| Stash base
-    const worktree = worktreeOf(pr, this.worktrees);
-=======
     const worktree = this.worktreeOf(pr);
->>>>>>> Stashed changes
+    const activeSpace = spaces().filter((space) => space.active);
+    const selected = Boolean(worktree && spaceIn(worktree, activeSpace, panes(), this.machine()));
     const author = pr.author?.login ?? "ghost";
     const { name, nameWithOwner } = pr.baseRepository;
     const label = props().repository ? String(pr.number) : name;
     const hint = [`${props().repository ? "" : nameWithOwner}#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}${pr.autoMergeRequest ? " · Merges automatically" : ""}`, stackedOn && `Stacked on ${stackedOn}`, worktree?.replace(home(), "~")];
 
-<<<<<<< Updated upstream
-    return h_flex().id(`pr-${pr.number}`).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
+    return h_flex().id(pr.url).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
       .text_size(12).text_color(pr.isDraft && !selected ? t.dim : t.foreground)
       .when(selected, (el) => el.bg(t.selected))
       .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
-||||||| Stash base
-    return h_flex().id(`pr-${pr.number}`).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
-      .text_size(12).text_color(pr.isDraft ? t.dim : t.foreground).hover((s) => s.bg(t.hover))
-=======
-    return h_flex().id(pr.url).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
-      .text_size(12).text_color(pr.isDraft ? t.dim : t.foreground).hover((s) => s.bg(t.hover))
->>>>>>> Stashed changes
       .tooltip(hint.filter(Boolean).join("\n"))
       .on_click(() => this.open(pr))
       .on_mouse_down("right", (_event, cx) => {
