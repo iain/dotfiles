@@ -4,6 +4,8 @@
 
 The Bash tool executes **zsh**, even though the environment header reports fish (my login shell, used only to seed the env snapshot). Write POSIX/zsh syntax; fish syntax (`set`, `string`, `(cmd)` substitutions) fails with confusing zsh errors.
 
+**One step per Bash call.** Don't chain unrelated steps, and give every step that changes something (a file edit, commit, push, PR, deletion) its own call. The permission check judges a call as a whole, so one doubtful part blocks everything, and I can't approve the parts separately. Independent read-only commands can go in parallel calls. A short pipe, or a `cd` before a command, is fine. If a call is blocked for doing too much, split it up yourself instead of waiting for me to say so, but don't use splitting to get a refused step through.
+
 ## Code style
 
 - **Write simple conditionals:** Use if/else. Guard clauses, early returns with a postfix conditional, can only be used for input invariance, like a simple nil-check. The rest should be written as plainly as possible.
