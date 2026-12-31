@@ -3,6 +3,8 @@
 
 # Prints the result of a JavaScript expression that can use the mod's functions.
 # Usage: evaluate <expression> [its process.argv[1]]
+# In "$(evaluate "…")", macOS's bash 3.2 expands braces with a comma, such as
+# { a, b }, so put those in a variable first.
 evaluate() {
 	node --input-type=module -e "
 		import * as prs from '$BATS_TEST_DIRNAME/../config/herdr-app/mods/pull-requests/prs.js'
@@ -170,7 +172,7 @@ rows() {
 	worktrees='worktree /code/app\nbranch refs/heads/main\n\nworktree /trees/thing\nbranch refs/heads/thing\n\n'
 	list="checkout /trees/thing\norigin git@github.com:iain/app.git\n${worktrees}checkout /code/app\norigin git@github.com:iain/app.git\n${worktrees}"
 
-	[ "$(evaluate "prs.checkoutsIn('$list', null, ['/trees/thing']).map(({ folder, open }) => [folder, open])")" = '[["/code/app",true]]' ]
+	[ "$(evaluate "prs.checkoutsIn('$list', null, ['/trees/thing']).map((checkout) => [checkout.folder, checkout.open])")" = '[["/code/app",true]]' ]
 }
 
 @test "checkouts without an origin on GitHub are left out" {
@@ -227,16 +229,23 @@ remember() {
 	app="{ machine: null, folder: '/app' }"
 	site="{ machine: null, folder: '/site' }"
 
-	[ "$(remember "[$app]" "[{ ...$site, open: true }, { ...$app, open: false }]" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
-	[ "$(remember "[$site, $app]" "[{ ...$app, open: false }, { ...$site, open: false }]" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
+	site_open="[{ ...$site, open: true }, { ...$app, open: false }]"
+	both_closed="[{ ...$app, open: false }, { ...$site, open: false }]"
+
+	[ "$(remember "[$app]" "$site_open" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
+	[ "$(remember "[$site, $app]" "$both_closed" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
 }
 
 @test "only what's needed to find a checkout again is remembered" {
-	[ "$(evaluate "prs.remember([], [{ repository: 'iain/app', machine: 'm1', folder: '/app', open: true, worktrees: {} }], ['m1'])")" = '[{"machine":"m1","folder":"/app"}]' ]
+	found="[{ repository: 'iain/app', machine: 'm1', folder: '/app', open: true, worktrees: {} }]"
+
+	[ "$(evaluate "prs.remember([], $found, ['m1'])")" = '[{"machine":"m1","folder":"/app"}]' ]
 }
 
 @test "a checkout that was never open isn't remembered" {
-	[ "$(remember "[]" "[{ machine: null, folder: '/app', open: false }]" "[null]")" = '[]' ]
+	found="[{ machine: null, folder: '/app', open: false }]"
+
+	[ "$(remember "[]" "$found" "[null]")" = '[]' ]
 }
 
 @test "a checkout is forgotten once it's gone, but not while its machine is away" {
@@ -250,7 +259,7 @@ remember() {
 	found="[{ machine: null, folder: '/other' }, { machine: null, folder: '/app' }, { machine: 'm1', folder: '/app' }]"
 	remembered="[{ machine: 'm1', folder: '/app' }, { machine: 'm2', folder: '/app' }, { machine: null, folder: '/app' }]"
 
-	[ "$(evaluate "prs.inOrder($found, $remembered).map(({ machine, folder }) => [machine, folder])")" = '[["m1","/app"],[null,"/app"],[null,"/other"]]' ]
+	[ "$(evaluate "prs.inOrder($found, $remembered).map((checkout) => [checkout.machine, checkout.folder])")" = '[["m1","/app"],[null,"/app"],[null,"/other"]]' ]
 }
 
 # Usage: place <checkouts, each as [machine, branches with a worktree]> <machine with a space for it, or null> [preferred machine]
