@@ -161,26 +161,119 @@ rows() {
 }
 
 @test "checkouts are found by the GitHub repository of their origin" {
-	list='checkout /code/app\norigin git@github.com:Iain/app.git\nworktree /code/app\nHEAD 1\nbranch refs/heads/main\n\nworktree /trees/thing\nHEAD 2\nbranch refs/heads/thing\n\ncheckout /code/site\norigin https://github.com/iain/site\nworktree /code/site\nHEAD 3\ndetached\n\n'
+	list='checkout /trees/thing\norigin git@github.com:Iain/app.git\nworktree /code/app\nHEAD 1\nbranch refs/heads/main\n\nworktree /trees/thing\nHEAD 2\nbranch refs/heads/thing\n\ncheckout /code/site\norigin https://github.com/iain/site\nworktree /code/site\nHEAD 3\ndetached\n\n'
 
-	[ "$(evaluate "prs.checkoutsByRepository('$list')")" = '{"iain/app":{"folder":"/code/app","worktrees":{"main":"/code/app","thing":"/trees/thing"}},"iain/site":{"folder":"/code/site","worktrees":{}}}' ]
+	[ "$(evaluate "prs.checkoutsIn('$list', 'm1', ['/trees/thing'])")" = '[{"repository":"iain/app","machine":"m1","folder":"/code/app","open":true,"worktrees":{"main":"/code/app","thing":"/trees/thing"}},{"repository":"iain/site","machine":"m1","folder":"/code/site","open":false,"worktrees":{}}]' ]
+}
+
+@test "a checkout found from several of its folders is listed once" {
+	worktrees='worktree /code/app\nbranch refs/heads/main\n\nworktree /trees/thing\nbranch refs/heads/thing\n\n'
+	list="checkout /trees/thing\norigin git@github.com:iain/app.git\n${worktrees}checkout /code/app\norigin git@github.com:iain/app.git\n${worktrees}"
+
+	[ "$(evaluate "prs.checkoutsIn('$list', null, ['/trees/thing']).map(({ folder, open }) => [folder, open])")" = '[["/code/app",true]]' ]
 }
 
 @test "checkouts without an origin on GitHub are left out" {
-	[ "$(evaluate "prs.checkoutsByRepository('checkout /code/local\norigin \nworktree /code/local\nbranch refs/heads/main\n\ncheckout /code/lab\norigin git@gitlab.com:iain/lab.git\n')")" = '{}' ]
-	[ "$(evaluate "prs.checkoutsByRepository('')")" = '{}' ]
+	[ "$(evaluate "prs.checkoutsIn('checkout /code/local\norigin \nworktree /code/local\nbranch refs/heads/main\n\ncheckout /code/lab\norigin git@gitlab.com:iain/lab.git\nworktree /code/lab\n', null, [])")" = '[]' ]
+	[ "$(evaluate "prs.checkoutsIn('', null, [])")" = '[]' ]
 }
 
-# Runs the script the list runs, on real repositories.
-@test "the checkouts of a folder are listed with their worktrees" {
-	code="$BATS_TEST_TMPDIR/Code"
-	git init --quiet --initial-branch=main "$code/app"
-	git -C "$code/app" remote add origin git@github.com:iain/app.git
+# Usage: list_checkouts <folder with checkouts, or empty> [folder in a checkout]...
+# Runs the script the list runs, and prints the main folders it finds.
+list_checkouts() {
+	list="$(sh -c "$(evaluate "prs.LIST_CHECKOUTS" | jq -r .)" sh "$@")" || return
+	evaluate "prs.checkoutsIn(process.argv[1], null, []).map(({ folder }) => folder)" "$list"
+}
+
+make_checkout() {
+	git init --quiet --initial-branch=main "$1"
+	git -C "$1" remote add origin git@github.com:iain/app.git
+}
+
+@test "the checkouts directly in a folder are listed" {
+	code="$(cd "$BATS_TEST_TMPDIR" && pwd -P)/Code"
+	make_checkout "$code/app"
 	mkdir "$code/not a repository"
 
-	sh -c "$(evaluate "prs.LIST_CHECKOUTS" | jq -r .)" sh "$code" >"$BATS_TEST_TMPDIR/list"
-	HOME="$BATS_TEST_TMPDIR" sh -c "$(evaluate "prs.LIST_CHECKOUTS" | jq -r .)" sh "~/Code" >"$BATS_TEST_TMPDIR/list-from-home"
+	[ "$(list_checkouts "$code")" = "[\"$code/app\"]" ]
+	[ "$(HOME="$BATS_TEST_TMPDIR" list_checkouts "~/Code")" = "[\"$code/app\"]" ]
+}
 
-	[ "$(evaluate "Object.keys(prs.checkoutsByRepository(process.argv[1]))" "$(cat "$BATS_TEST_TMPDIR/list")")" = '["iain/app"]' ]
-	diff "$BATS_TEST_TMPDIR/list" "$BATS_TEST_TMPDIR/list-from-home"
+@test "a checkout is found from any folder in it or its worktrees" {
+	code="$(cd "$BATS_TEST_TMPDIR" && pwd -P)"
+	make_checkout "$code/my app"
+	git -C "$code/my app" -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false commit --quiet --allow-empty -m Start
+	git -C "$code/my app" worktree add --quiet -b thing "$code/thing"
+	mkdir "$code/thing/src" "$code/empty"
+
+	[ "$(list_checkouts "" "$code/thing/src")" = "[\"$code/my app\"]" ]
+	[ "$(list_checkouts "" "$code/gone" "$code/empty")" = '[]' ]
+}
+
+@test "a machine's checkouts are looked for in its spaces" {
+	spaces="[{ machine: null, folder: '/code/app', tabs: [{ id: 't1' }] }, { machine: null, folder: '/code/app', tabs: [] }, { machine: null, folder: '', tabs: [] }, { machine: 'm1', folder: '/code/site', tabs: [] }]"
+	panes="[{ tab: 't1', cwd: '/trees/thing' }]"
+
+	[ "$(evaluate "prs.openFolders(null, $spaces, $panes)")" = '["/trees/thing","/code/app"]' ]
+	[ "$(evaluate "prs.openFolders('m1', $spaces, $panes)")" = '["/code/site"]' ]
+}
+
+# Usage: remember <remembered> <found> <machines that were read>
+remember() {
+	evaluate "prs.remember($1, $2, $3).map(({ machine, folder }) => [machine, folder])"
+}
+
+@test "an open checkout is remembered first, also once its space is closed" {
+	app="{ machine: null, folder: '/app' }"
+	site="{ machine: null, folder: '/site' }"
+
+	[ "$(remember "[$app]" "[{ ...$site, open: true }, { ...$app, open: false }]" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
+	[ "$(remember "[$site, $app]" "[{ ...$app, open: false }, { ...$site, open: false }]" "[null]")" = '[[null,"/site"],[null,"/app"]]' ]
+}
+
+@test "only what's needed to find a checkout again is remembered" {
+	[ "$(evaluate "prs.remember([], [{ repository: 'iain/app', machine: 'm1', folder: '/app', open: true, worktrees: {} }], ['m1'])")" = '[{"machine":"m1","folder":"/app"}]' ]
+}
+
+@test "a checkout that was never open isn't remembered" {
+	[ "$(remember "[]" "[{ machine: null, folder: '/app', open: false }]" "[null]")" = '[]' ]
+}
+
+@test "a checkout is forgotten once it's gone, but not while its machine is away" {
+	remembered="[{ machine: null, folder: '/app' }, { machine: 'm1', folder: '/app' }]"
+
+	[ "$(remember "$remembered" "[]" "[null]")" = '[["m1","/app"]]' ]
+	[ "$(remember "$remembered" "[]" "[null, 'm1']")" = '[]' ]
+}
+
+@test "checkouts are in the order they're remembered, and then the others" {
+	found="[{ machine: null, folder: '/other' }, { machine: null, folder: '/app' }, { machine: 'm1', folder: '/app' }]"
+	remembered="[{ machine: 'm1', folder: '/app' }, { machine: 'm2', folder: '/app' }, { machine: null, folder: '/app' }]"
+
+	[ "$(evaluate "prs.inOrder($found, $remembered).map(({ machine, folder }) => [machine, folder])")" = '[["m1","/app"],[null,"/app"],[null,"/other"]]' ]
+}
+
+# Usage: place <checkouts, each as [machine, branches with a worktree]> <machine with a space for it, or null>
+# Prints the machine of the chosen place and its worktree.
+place() {
+	evaluate "[prs.placeOf(
+		{ ...$(pull_request null), baseRepository: { nameWithOwner: 'Iain/app' } },
+		$1.map(([machine, branches, repository = 'iain/app']) => ({ repository, machine, folder: '/app', worktrees: Object.fromEntries(branches.map((branch) => [branch, '/trees/' + branch])) })),
+		(worktree, machine) => machine === $2,
+	)].map((place) => place && [place.checkout.machine, place.worktree])[0]"
+}
+
+@test "a pull request's place is an open worktree, or else one on this computer" {
+	[ "$(place "[[null, ['iain/thing']], ['m1', ['iain/thing']]]" "'m1'")" = '["m1","/trees/iain/thing"]' ]
+	[ "$(place "[['m1', ['iain/thing']], [null, ['iain/thing']]]" "'m2'")" = '[null,"/trees/iain/thing"]' ]
+	[ "$(place "[[null, []], ['m1', ['iain/thing']]]" "'m2'")" = '["m1","/trees/iain/thing"]' ]
+}
+
+@test "without a worktree, its place is a checkout on this computer, or else the first" {
+	[ "$(place "[['m1', []], [null, []]]" "'m1'")" = '[null,null]' ]
+	[ "$(place "[['m2', []], ['m1', []]]" "'m1'")" = '["m2",null]' ]
+}
+
+@test "without a checkout of its repository, a pull request has no place" {
+	[ "$(place "[[null, ['iain/thing'], 'iain/site']]" null)" = null ]
 }

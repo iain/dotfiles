@@ -130,35 +130,56 @@ export function worktreesByBranch(porcelain) {
   return worktrees;
 }
 
-// Lists the git checkouts directly in a folder, for `sh -c`, in one go as they can
-// be on another machine. $1 is the folder, which can start with ~.
+// Lists git checkouts, for `sh -c`, in one go as they can be on another machine.
+// $1 is a folder with checkouts directly in it, which can start with ~, or empty.
+// The others are folders anywhere in a checkout or its worktrees.
 export const LIST_CHECKOUTS = `
-case "$1" in
-  "~"*) folder="$HOME\${1#"~"}" ;;
-  *) folder="$1" ;;
-esac
-cd "$folder" || exit
-for checkout in "$PWD"/*/; do
-  if [ -d "$checkout/.git" ]; then
-    echo "checkout \${checkout%/}"
-    echo "origin $(git -C "$checkout" remote get-url origin 2>/dev/null)"
-    git -C "$checkout" worktree list --porcelain
-  fi
+list() {
+  worktrees="$(git -C "$1" worktree list --porcelain 2>/dev/null)" || return 0
+  echo "checkout $1"
+  echo "origin $(git -C "$1" remote get-url origin 2>/dev/null)"
+  echo "$worktrees"
+}
+
+parent="$1"
+shift
+for folder in "$@"; do
+  list "$folder"
 done
+
+if [ -n "$parent" ]; then
+  case "$parent" in
+    "~"*) parent="$HOME\${parent#"~"}" ;;
+  esac
+  cd "$parent" || exit
+  for checkout in "$PWD"/*/; do
+    if [ -d "$checkout/.git" ]; then
+      list "\${checkout%/}"
+    fi
+  done
+fi
 `;
 
 export function repositoryKey(nameWithOwner) {
   return nameWithOwner.toLowerCase();
 }
 
-// From what LIST_CHECKOUTS prints: { "owner/name": { folder, worktrees } }.
-export function checkoutsByRepository(list) {
-  const checkouts = {};
+// From what LIST_CHECKOUTS prints on a machine. A checkout is open when it was
+// found from one of openFolders, which are listed first.
+export function checkoutsIn(list, machine, openFolders) {
+  const checkouts = [];
   for (const entry of list.split(/^checkout /m).slice(1)) {
-    const [folder, origin, ...worktrees] = entry.split("\n");
+    const [foundFrom, origin, mainWorktree, ...others] = entry.split("\n");
     const repository = origin.match(/github\.com[:/](.+?)(\.git)?\/?$/)?.[1];
-    if (repository) {
-      checkouts[repositoryKey(repository)] = { folder, worktrees: worktreesByBranch(worktrees.join("\n")) };
+    const folder = mainWorktree.slice("worktree ".length);
+    if (repository && !checkouts.some((checkout) => checkout.folder === folder)) {
+      checkouts.push({
+        repository: repositoryKey(repository),
+        machine,
+        folder,
+        open: openFolders.includes(foundFrom),
+        worktrees: worktreesByBranch([mainWorktree, ...others].join("\n")),
+      });
     }
   }
   return checkouts;
@@ -174,12 +195,64 @@ export function worktreeOf(pr, worktrees) {
   }
 }
 
+// Where a pull request can be opened, or null without a checkout of its repository.
+// The worktree is null when it has none there.
+export function placeOf(pr, checkouts, hasSpace) {
+  const repository = repositoryKey(pr.baseRepository.nameWithOwner);
+  const places = checkouts
+    .filter((checkout) => checkout.repository === repository)
+    .map((checkout) => ({ checkout, worktree: worktreeOf(pr, checkout.worktrees) }));
+  const withWorktree = places.filter(({ worktree }) => worktree);
+  const isHere = ({ checkout }) => checkout.machine === null;
+
+  return withWorktree.find(({ checkout, worktree }) => hasSpace(worktree, checkout.machine))
+    ?? withWorktree.find(isHere)
+    ?? withWorktree[0]
+    ?? places.find(isHere)
+    ?? places[0]
+    ?? null;
+}
+
+export function isSameCheckout(one, other) {
+  return one.machine === other.machine && one.folder === other.folder;
+}
+
+// The checkouts to find again when they have no space: those open now, and then
+// the ones from before. One that wasn't found on a machine that was read is gone.
+export function remember(remembered, found, readMachines) {
+  const open = found.filter((checkout) => checkout.open).map(({ machine, folder }) => ({ machine, folder }));
+  const closed = remembered.filter((checkout) => {
+    const isOpen = open.some((other) => isSameCheckout(checkout, other));
+    const isGone = readMachines.includes(checkout.machine) && !found.some((other) => isSameCheckout(checkout, other));
+    return !isOpen && !isGone;
+  });
+  return [...open, ...closed];
+}
+
+export function inOrder(found, remembered) {
+  const known = remembered.map((checkout) => found.find((other) => isSameCheckout(checkout, other))).filter(Boolean);
+  return [...known, ...found.filter((checkout) => !known.includes(checkout))];
+}
+
 // A space is where its first terminal is now, or else where it was made.
+function folderOf(space, panes) {
+  const tabs = space.tabs.map((tab) => tab.id);
+  return panes.find((pane) => tabs.includes(pane.tab) && pane.cwd)?.cwd ?? space.folder;
+}
+
+function isOn(machine, space) {
+  return (space.machine ?? null) === machine;
+}
+
+export function openFolders(machine, spaces, panes) {
+  const folders = spaces.filter((space) => isOn(machine, space)).map((space) => folderOf(space, panes));
+  return [...new Set(folders.filter(Boolean))];
+}
+
 export function spaceIn(path, spaces, panes, machine = null) {
   const isInside = (space) => {
-    const tabs = space.tabs.map((tab) => tab.id);
-    const folder = panes.find((pane) => tabs.includes(pane.tab) && pane.cwd)?.cwd ?? space.folder;
+    const folder = folderOf(space, panes);
     return folder === path || Boolean(folder?.startsWith(`${path}/`));
   };
-  return spaces.find((space) => (space.machine ?? null) === machine && isInside(space)) ?? null;
+  return spaces.find((space) => isOn(machine, space) && isInside(space)) ?? null;
 }
