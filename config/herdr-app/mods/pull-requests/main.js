@@ -228,11 +228,15 @@ export default class PullRequests extends View {
     const { level, reason } = status(pr);
     const color = { blocked: t.ansi1, waiting: t.accent, review: t.ansi4, ready: t.ansi2, unknown: t.dim }[level];
     const worktree = worktreeOf(pr, this.worktrees);
+    const activeSpace = spaces().filter((space) => space.active);
+    const selected = Boolean(worktree && spaceIn(worktree, activeSpace, panes()));
     const author = pr.author?.login ?? "ghost";
     const hint = [`#${pr.number} ${pr.title}`, `${author} · ${pr.isDraft ? "Draft · " : ""}${reason}${pr.autoMergeRequest ? " · Merges automatically" : ""}`, stackedOn && `Stacked on ${stackedOn}`, worktree?.replace(home(), "~")];
 
     return h_flex().id(`pr-${pr.number}`).h(26).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
-      .text_size(12).text_color(pr.isDraft ? t.dim : t.foreground).hover((s) => s.bg(t.hover))
+      .text_size(12).text_color(pr.isDraft && !selected ? t.dim : t.foreground)
+      .when(selected, (el) => el.bg(t.selected))
+      .when(!selected, (el) => el.hover((s) => s.bg(t.hover)))
       .tooltip(hint.filter(Boolean).join("\n"))
       .on_click(() => this.open(pr))
       .on_mouse_down("right", (_event, cx) => {
